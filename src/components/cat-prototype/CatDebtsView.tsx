@@ -434,11 +434,6 @@ export const CatDebtsView: React.FC<CatDebtsViewProps> = ({
             <h1 className="text-2xl sm:text-3xl font-black text-stone-900 tracking-tight">
               Pencatatan Hutang & Piutang
             </h1>
-            <p className="text-xs sm:text-sm text-stone-500 leading-relaxed">
-              Pantau uang yang dipinjam orang lain (<strong className="text-emerald-700">Piutang</strong>) dan
-              kewajiban pinjaman kamu (<strong className="text-rose-700">Hutang</strong>) lintas bulan lengkap
-              dengan progress cicilan — terpisah dari saldo gaji bulanan.
-            </p>
 
             <div className="flex flex-wrap items-center justify-center lg:justify-start gap-2 pt-1">
               <button
