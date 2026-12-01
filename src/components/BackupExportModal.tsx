@@ -158,6 +158,7 @@ export const BackupExportModal: React.FC<BackupExportModalProps> = ({
                   <li>Sheet 2: <strong>Riwayat Belanja Harian</strong></li>
                   <li>Sheet 3: <strong>Tabungan & Reksa Dana Pasar Uang</strong></li>
                   <li>Sheet 4: <strong>Rencana & Wacana Pengeluaran</strong></li>
+                  <li>Sheet 5: <strong>Buku Catatan Hutang & Piutang</strong></li>
                 </ul>
               </div>
             </div>

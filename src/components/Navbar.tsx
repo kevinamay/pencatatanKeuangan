@@ -17,8 +17,8 @@ import {
 } from "lucide-react";
 
 interface NavbarProps {
-  activeTab: "dashboard" | "transactions" | "savings" | "report" | "planned";
-  setActiveTab: (tab: "dashboard" | "transactions" | "savings" | "report" | "planned") => void;
+  activeTab: "dashboard" | "transactions" | "savings" | "report" | "planned" | "debts";
+  setActiveTab: (tab: "dashboard" | "transactions" | "savings" | "report" | "planned" | "debts") => void;
   selectedMonth: string;
   setSelectedMonth: (month: string) => void;
   isFirebaseConnected: boolean;

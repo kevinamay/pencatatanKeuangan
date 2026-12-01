@@ -16,13 +16,14 @@ import {
   ChevronRight,
   FileSpreadsheet,
   KeyRound,
+  HandCoins,
 } from "lucide-react";
 import { CatAnimation } from "./CatAnimations";
 import { getCatThemeConfig } from "./catThemeConfig";
 
 interface CatNavbarProps {
-  activeTab: "dashboard" | "transactions" | "savings" | "report" | "planned";
-  setActiveTab: (tab: "dashboard" | "transactions" | "savings" | "report" | "planned") => void;
+  activeTab: "dashboard" | "transactions" | "savings" | "report" | "planned" | "debts";
+  setActiveTab: (tab: "dashboard" | "transactions" | "savings" | "report" | "planned" | "debts") => void;
   selectedMonth: string;
   setSelectedMonth: (month: string) => void;
   isFirebaseConnected: boolean;
@@ -57,7 +58,9 @@ export const CatNavbar: React.FC<CatNavbarProps> = ({
   const theme = getCatThemeConfig(variantId);
 
   // Tab-specific animation for navbar mini badge
-  const tabAnimation = (activeTab !== "planned" && theme.pageAnimations[activeTab]) || theme.pageAnimations.dashboard;
+  const tabAnimation =
+    (activeTab !== "planned" && activeTab !== "debts" && theme.pageAnimations[activeTab]) ||
+    theme.pageAnimations.dashboard;
 
   const currentMonthOption =
     MONTH_OPTIONS.find((m) => m.value === selectedMonth) || MONTH_OPTIONS[0];
@@ -90,6 +93,13 @@ export const CatNavbar: React.FC<CatNavbarProps> = ({
       shortLabel: "Rencana",
       desc: "Wacana belanja & wishlist",
       icon: ShoppingBag,
+    },
+    {
+      id: "debts" as const,
+      label: "Hutang & Piutang",
+      shortLabel: "Hutang",
+      desc: "Catatan hutang & piutang mandiri",
+      icon: HandCoins,
     },
     {
       id: "report" as const,

@@ -6,6 +6,8 @@ import {
   MoneyMarketProduct,
   PlannedItem,
   FinancialGoal,
+  DebtItem,
+  DebtType,
   IncomeCategory,
   ExpenseCategory,
   SavingsTargetType,
@@ -23,6 +25,7 @@ export interface ExportDataPayload {
   moneyMarket: MoneyMarketProduct[];
   plannedItems: PlannedItem[];
   financialGoals?: FinancialGoal[];
+  debts?: DebtItem[];
 }
 
 /**
@@ -36,7 +39,7 @@ function formatRupiah(num: number): string {
  * Ekspor data keuangan ke file Excel (.xlsx) dengan multi-sheet rapi
  */
 export function exportToExcel(payload: ExportDataPayload): void {
-  const { month, incomes, expenses, savings, moneyMarket, plannedItems } = payload;
+  const { month, incomes, expenses, savings, moneyMarket, plannedItems, debts = [] } = payload;
 
   // Filter transaksi & gaji berdasarkan bulan yang dipilih jika ada
   const filteredIncomes = month ? incomes.filter((i) => i.month === month) : incomes;
@@ -172,6 +175,65 @@ export function exportToExcel(payload: ExportDataPayload): void {
   ]);
   XLSX.utils.book_append_sheet(workbook, plannedSheet, "Rencana Wacana");
 
+  // --- SHEET 5: HUTANG & PIUTANG ---
+  const activeReceivables = debts
+    .filter((d) => d.type === "receivable" && !d.isSettled)
+    .reduce((acc, d) => acc + Math.max(0, d.amount - (d.paidAmount || 0)), 0);
+  const activePayables = debts
+    .filter((d) => d.type === "payable" && !d.isSettled)
+    .reduce((acc, d) => acc + Math.max(0, d.amount - (d.paidAmount || 0)), 0);
+
+  const debtHeaders = [
+    "No",
+    "Jenis",
+    "Nama Orang / Pihak",
+    "Tanggal Catat",
+    "Nominal Pokok (Rp)",
+    "Sudah Dibayar (Rp)",
+    "Sisa Tagihan (Rp)",
+    "Status",
+    "Jumlah Cicilan",
+    "Keterangan",
+  ];
+  const debtRows = debts.map((d, idx) => {
+    const remaining = Math.max(0, (d.amount || 0) - (d.paidAmount || 0));
+    return [
+      idx + 1,
+      d.type === "receivable" ? "Piutang (Orang Hutang ke Kita)" : "Hutang (Kita Hutang ke Orang)",
+      d.personName,
+      d.date,
+      d.amount || 0,
+      d.paidAmount || 0,
+      remaining,
+      d.isSettled ? `Lunas (${d.settledDate || "-"})` : "Belum Lunas",
+      (d.payments || []).length,
+      d.note || "-",
+    ];
+  });
+
+  const debtSheet = XLSX.utils.aoa_to_sheet([
+    ["BUKU CATATAN HUTANG & PIUTANG (MANDIRI)"],
+    ["Total Piutang Aktif (Orang Hutang ke Kita)", formatRupiah(activeReceivables)],
+    ["Total Hutang Aktif (Kita Hutang ke Orang)", formatRupiah(activePayables)],
+    ["Posisi Bersih (Piutang - Hutang)", formatRupiah(activeReceivables - activePayables)],
+    [""],
+    debtHeaders,
+    ...debtRows,
+  ]);
+  debtSheet["!cols"] = [
+    { wch: 5 },
+    { wch: 30 },
+    { wch: 24 },
+    { wch: 14 },
+    { wch: 18 },
+    { wch: 18 },
+    { wch: 18 },
+    { wch: 20 },
+    { wch: 14 },
+    { wch: 32 },
+  ];
+  XLSX.utils.book_append_sheet(workbook, debtSheet, "Hutang & Piutang");
+
   // Unduh file ke komputer / HP
   const filename = `Tokyo_Neko_Keuangan_${month || new Date().toISOString().slice(0, 10)}.xlsx`;
   XLSX.writeFile(workbook, filename);
@@ -297,6 +359,26 @@ export async function restoreBackupJson(file: File): Promise<{ success: boolean;
             itemType: (item.itemType as PlannedItemType) || "expense",
             savingsTargetType: item.savingsTargetType,
             note: item.note,
+          });
+          restoredCount++;
+        }
+      }
+    }
+
+    // 6. Debts (Hutang & Piutang)
+    if (Array.isArray(data.debts)) {
+      for (const item of data.debts) {
+        if (item.personName && item.amount) {
+          await FinanceStorage.addDebt({
+            type: (item.type === "payable" ? "payable" : "receivable") as DebtType,
+            personName: item.personName,
+            amount: Number(item.amount),
+            paidAmount: Number(item.paidAmount || 0),
+            date: item.date || new Date().toISOString().slice(0, 10),
+            note: item.note,
+            isSettled: Boolean(item.isSettled),
+            settledDate: item.settledDate,
+            payments: Array.isArray(item.payments) ? item.payments : [],
           });
           restoredCount++;
         }

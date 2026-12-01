@@ -12,6 +12,7 @@ import {
   MoneyMarketProduct,
   PlannedItem,
   FinancialGoal,
+  DebtItem,
 } from "@/types/finance";
 import {
   CatPrototypeSwitcher,
@@ -29,6 +30,7 @@ import { CatTransactionsView } from "@/components/cat-prototype/CatTransactionsV
 import { CatSavingsView } from "@/components/cat-prototype/CatSavingsView";
 import { CatReportView } from "@/components/cat-prototype/CatReportView";
 import { CatPlannedView } from "@/components/cat-prototype/CatPlannedView";
+import { CatDebtsView } from "@/components/cat-prototype/CatDebtsView";
 import { getCatThemeConfig } from "@/components/cat-prototype/catThemeConfig";
 import { CatFooter } from "@/components/cat-prototype/CatFooter";
 import { SplashScreen } from "@/components/cat-prototype/SplashScreen";
@@ -87,7 +89,7 @@ const QuickAddModal = dynamic(
 
 export default function Home() {
   const [activeTab, setActiveTab] = useState<
-    "dashboard" | "transactions" | "savings" | "report" | "planned"
+    "dashboard" | "transactions" | "savings" | "report" | "planned" | "debts"
   >("dashboard");
   const [selectedMonth, setSelectedMonth] = useState<string>("2026-11");
   const [isQuickAddOpen, setIsQuickAddOpen] = useState(false);
@@ -125,6 +127,7 @@ export default function Home() {
   const [moneyMarket, setMoneyMarket] = useState<MoneyMarketProduct[]>([]);
   const [plannedItems, setPlannedItems] = useState<PlannedItem[]>([]);
   const [goals, setGoals] = useState<FinancialGoal[]>([]);
+  const [debts, setDebts] = useState<DebtItem[]>([]);
   const [isFirebaseConnected, setIsFirebaseConnected] = useState(false);
 
   // Subscribe to FinanceStorage updates & Cloud Sync
@@ -138,6 +141,7 @@ export default function Home() {
       setMoneyMarket(FinanceStorage.getMoneyMarket());
       setPlannedItems(FinanceStorage.getPlannedItems());
       setGoals(FinanceStorage.getGoals());
+      setDebts(FinanceStorage.getDebts());
       setIsFirebaseConnected(FinanceStorage.getFirebaseStatus());
     };
 
@@ -152,7 +156,8 @@ export default function Home() {
         tabParam === "savings" ||
         tabParam === "report" ||
         tabParam === "dashboard" ||
-        tabParam === "planned"
+        tabParam === "planned" ||
+        tabParam === "debts"
       ) {
         setActiveTab(tabParam as any);
       }
@@ -185,6 +190,7 @@ export default function Home() {
       moneyMarket,
       plannedItems,
       goals,
+      debts,
       selectedMonth,
       isBalanceHidden,
       onToggleHideBalance: handleToggleHideBalance,
@@ -349,6 +355,14 @@ export default function Home() {
             moneyMarket={moneyMarket}
           />
         )}
+
+        {activeTab === "debts" && (
+          <CatDebtsView
+            debts={debts}
+            variantId={catVariant}
+            isBalanceHidden={isBalanceHidden}
+          />
+        )}
       </main>
 
       {/* Quick Add Modal */}
@@ -384,6 +398,7 @@ export default function Home() {
           moneyMarket,
           plannedItems,
           financialGoals: goals,
+          debts,
         }}
       />
     </div>

@@ -16,6 +16,8 @@ import {
   MoneyMarketProduct,
   PlannedItem,
   FinancialGoal,
+  DebtItem,
+  DebtPayment,
   isSavingsMatchingMMProduct,
 } from "@/types/finance";
 
@@ -27,6 +29,7 @@ const LOCAL_STORAGE_KEYS = {
   MONEY_MARKET: "keuangan_money_market_v6",
   PLANNED_ITEMS: "keuangan_planned_v2",
   GOALS: "keuangan_goals_v2",
+  DEBTS: "keuangan_debts_v1",
 };
 
 // Helper sanitasi objek untuk Firebase RTDB (menghapus undefined agar set / update tidak crash)
@@ -52,6 +55,7 @@ const DEFAULT_SAVINGS: SavingsAllocation[] = [];
 const DEFAULT_MONEY_MARKET: MoneyMarketProduct[] = [];
 const DEFAULT_PLANNED_ITEMS: PlannedItem[] = [];
 const DEFAULT_GOALS: FinancialGoal[] = [];
+const DEFAULT_DEBTS: DebtItem[] = [];
 
 // Helper: Format Rupiah
 export function formatRupiah(value: number | string | undefined | null): string {
@@ -259,6 +263,9 @@ export class FinanceStorage {
     if (!localStorage.getItem(LOCAL_STORAGE_KEYS.MONEY_MARKET)) {
       setLocalData(LOCAL_STORAGE_KEYS.MONEY_MARKET, DEFAULT_MONEY_MARKET);
     }
+    if (!localStorage.getItem(LOCAL_STORAGE_KEYS.DEBTS)) {
+      setLocalData(LOCAL_STORAGE_KEYS.DEBTS, DEFAULT_DEBTS);
+    }
 
     // Hubungkan ke Realtime Database
     try {
@@ -426,6 +433,48 @@ export class FinanceStorage {
         },
         (err) => {
           console.warn("RTDB [financial_goals] error:", err.message);
+          this.isFirebaseConnected = false;
+          this.notify();
+        }
+      );
+
+      // 7. Listener Debts (Pencatatan Hutang & Piutang)
+      const debtsRef = ref(rtdb, "debts");
+      onValue(
+        debtsRef,
+        (snapshot) => {
+          this.isFirebaseConnected = true;
+          if (snapshot.exists()) {
+            const data = snapshot.val();
+            const list: DebtItem[] = Object.entries(data).map(
+              ([key, val]: [string, any]) => {
+                const rawPayments = val?.payments;
+                const payments: DebtPayment[] = Array.isArray(rawPayments)
+                  ? rawPayments.filter(Boolean)
+                  : rawPayments && typeof rawPayments === "object"
+                  ? (Object.values(rawPayments) as DebtPayment[]).filter(Boolean)
+                  : [];
+                const paidAmount = Number(val?.paidAmount ?? 0);
+                const amount = Number(val?.amount ?? 0);
+                return {
+                  ...val,
+                  id: key,
+                  amount,
+                  paidAmount,
+                  isSettled: Boolean(val?.isSettled || (amount > 0 && paidAmount >= amount)),
+                  payments,
+                };
+              }
+            );
+            list.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+            setLocalData(LOCAL_STORAGE_KEYS.DEBTS, list);
+          } else {
+            setLocalData(LOCAL_STORAGE_KEYS.DEBTS, []);
+          }
+          this.notify();
+        },
+        (err) => {
+          console.warn("RTDB [debts] error:", err.message);
           this.isFirebaseConnected = false;
           this.notify();
         }
@@ -1450,5 +1499,183 @@ export class FinanceStorage {
       linkedMoneyMarketId: moneyMarketId || goal.linkedMoneyMarketId,
       linkedAccountName: sourceName,
     });
+  }
+
+  // --- DEBTS & RECEIVABLES (PENCATATAN HUTANG & PIUTANG MANDIRI) ---
+  public static getDebts(): DebtItem[] {
+    return getLocalData(LOCAL_STORAGE_KEYS.DEBTS, DEFAULT_DEBTS);
+  }
+
+  public static async addDebt(
+    item: Omit<DebtItem, "id" | "createdAt" | "paidAmount" | "isSettled" | "payments"> & {
+      paidAmount?: number;
+      payments?: DebtPayment[];
+      isSettled?: boolean;
+      settledDate?: string;
+    }
+  ): Promise<string> {
+    const debtsRef = ref(rtdb, "debts");
+    const newRef = push(debtsRef);
+    const newId = newRef.key || "debt-" + Date.now();
+    const payments = item.payments || [];
+    const paidAmount =
+      item.paidAmount !== undefined
+        ? item.paidAmount
+        : payments.reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
+    const isSettled = Boolean(item.isSettled || (item.amount > 0 && paidAmount >= item.amount));
+
+    const newDebt: DebtItem = {
+      id: newId,
+      type: item.type,
+      personName: item.personName.trim(),
+      amount: Number(item.amount),
+      paidAmount,
+      date: item.date,
+      note: item.note?.trim() || undefined,
+      isSettled,
+      settledDate: isSettled ? item.settledDate || item.date : undefined,
+      payments,
+      createdAt: Date.now(),
+      updatedAt: Date.now(),
+    };
+
+    const current = this.getDebts();
+    const updated = [newDebt, ...current.filter((x) => x.id !== newId)];
+    setLocalData(LOCAL_STORAGE_KEYS.DEBTS, updated);
+    this.notify();
+
+    try {
+      await set(newRef, cleanForFirebase(newDebt));
+      this.isFirebaseConnected = true;
+      this.notify();
+    } catch (err: any) {
+      console.warn("RTDB addDebt gagal:", err?.message);
+    }
+
+    return newId;
+  }
+
+  public static async updateDebt(
+    id: string,
+    updated: Partial<Omit<DebtItem, "id" | "createdAt">>
+  ): Promise<void> {
+    const current = this.getDebts();
+    const idx = current.findIndex((x) => x.id === id);
+    if (idx === -1) return;
+
+    const existing = current[idx];
+    const nextAmount = updated.amount !== undefined ? Number(updated.amount) : existing.amount;
+    const nextPayments = updated.payments !== undefined ? updated.payments : existing.payments || [];
+    const nextPaidAmount =
+      updated.paidAmount !== undefined ? Number(updated.paidAmount) : existing.paidAmount;
+    const nextIsSettled = nextAmount > 0 && nextPaidAmount >= nextAmount;
+    const nextSettledDate = nextIsSettled
+      ? updated.settledDate || existing.settledDate || new Date().toISOString().split("T")[0]
+      : undefined;
+
+    const merged: DebtItem = {
+      ...existing,
+      ...updated,
+      personName: (updated.personName ?? existing.personName).trim(),
+      amount: nextAmount,
+      paidAmount: nextPaidAmount,
+      payments: nextPayments,
+      isSettled: nextIsSettled,
+      settledDate: nextSettledDate,
+      updatedAt: Date.now(),
+    };
+
+    current[idx] = merged;
+    setLocalData(LOCAL_STORAGE_KEYS.DEBTS, current);
+    this.notify();
+
+    try {
+      await set(ref(rtdb, `debts/${id}`), cleanForFirebase(merged));
+      this.isFirebaseConnected = true;
+      this.notify();
+    } catch (err: any) {
+      console.warn("RTDB updateDebt gagal:", err?.message);
+    }
+  }
+
+  public static async deleteDebt(id: string): Promise<void> {
+    const current = this.getDebts().filter((x) => x.id !== id);
+    setLocalData(LOCAL_STORAGE_KEYS.DEBTS, current);
+    this.notify();
+
+    try {
+      await remove(ref(rtdb, `debts/${id}`));
+    } catch (err: any) {
+      console.warn("RTDB deleteDebt gagal:", err?.message);
+    }
+  }
+
+  public static async addDebtPayment(
+    debtId: string,
+    payment: { amount: number; date: string; note?: string }
+  ): Promise<void> {
+    const current = this.getDebts();
+    const debt = current.find((x) => x.id === debtId);
+    if (!debt || payment.amount <= 0) return;
+
+    const newPayment: DebtPayment = {
+      id: "pay-" + Date.now() + "-" + Math.random().toString(36).slice(2, 6),
+      date: payment.date,
+      amount: Number(payment.amount),
+      note: payment.note?.trim() || undefined,
+      createdAt: Date.now(),
+    };
+
+    const nextPayments = [...(debt.payments || []), newPayment];
+    const nextPaidAmount = nextPayments.reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
+    const isSettled = nextPaidAmount >= debt.amount;
+
+    await this.updateDebt(debtId, {
+      payments: nextPayments,
+      paidAmount: nextPaidAmount,
+      isSettled,
+      settledDate: isSettled ? payment.date : undefined,
+    });
+  }
+
+  public static async deleteDebtPayment(debtId: string, paymentId: string): Promise<void> {
+    const current = this.getDebts();
+    const debt = current.find((x) => x.id === debtId);
+    if (!debt) return;
+
+    const nextPayments = (debt.payments || []).filter((p) => p.id !== paymentId);
+    const nextPaidAmount = nextPayments.reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
+    const isSettled = nextPaidAmount >= debt.amount;
+
+    await this.updateDebt(debtId, {
+      payments: nextPayments,
+      paidAmount: nextPaidAmount,
+      isSettled,
+      settledDate: isSettled ? debt.settledDate : undefined,
+    });
+  }
+
+  public static async settleDebt(
+    debtId: string,
+    date: string = new Date().toISOString().split("T")[0],
+    note: string = "Pelunasan penuh"
+  ): Promise<void> {
+    const current = this.getDebts();
+    const debt = current.find((x) => x.id === debtId);
+    if (!debt) return;
+
+    const remaining = Math.max(0, debt.amount - debt.paidAmount);
+    if (remaining > 0) {
+      await this.addDebtPayment(debtId, {
+        amount: remaining,
+        date,
+        note,
+      });
+    } else if (!debt.isSettled) {
+      await this.updateDebt(debtId, {
+        isSettled: true,
+        settledDate: date,
+      });
+    }
   }
 }

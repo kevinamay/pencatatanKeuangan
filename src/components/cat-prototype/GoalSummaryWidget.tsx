@@ -9,7 +9,7 @@ import { GoalModal } from "./GoalModal";
 
 interface GoalSummaryWidgetProps {
   goals: FinancialGoal[];
-  onNavigateToTab?: (tab: "dashboard" | "transactions" | "savings" | "report" | "planned") => void;
+  onNavigateToTab?: (tab: "dashboard" | "transactions" | "savings" | "report" | "planned" | "debts") => void;
   onOpenAddGoal?: () => void;
   isBalanceHidden?: boolean;
 }

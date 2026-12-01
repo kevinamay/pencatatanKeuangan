@@ -8,7 +8,7 @@ import { formatRupiah } from "@/lib/storage";
 interface PlannedSummaryWidgetProps {
   plannedItems: PlannedItem[];
   currentBalance: number;
-  onNavigateToTab?: (tab: "dashboard" | "transactions" | "savings" | "report" | "planned") => void;
+  onNavigateToTab?: (tab: "dashboard" | "transactions" | "savings" | "report" | "planned" | "debts") => void;
   onOpenAddPlanned: () => void;
   isBalanceHidden?: boolean;
 }

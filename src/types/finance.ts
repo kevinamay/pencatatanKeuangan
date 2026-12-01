@@ -142,6 +142,33 @@ export interface FinancialGoal {
   createdAt: number;
 }
 
+export type DebtType = "receivable" | "payable";
+// "receivable" = Piutang (Orang lain hutang ke kita)
+// "payable"    = Hutang (Kita hutang ke orang lain)
+
+export interface DebtPayment {
+  id: string;
+  date: string; // YYYY-MM-DD
+  amount: number;
+  note?: string;
+  createdAt: number;
+}
+
+export interface DebtItem {
+  id: string;
+  type: DebtType;
+  personName: string;
+  amount: number;
+  paidAmount: number;
+  date: string; // YYYY-MM-DD
+  note?: string;
+  isSettled: boolean;
+  settledDate?: string;
+  payments?: DebtPayment[];
+  createdAt: number;
+  updatedAt?: number;
+}
+
 /**
  * Helper untuk mencocokkan apakah suatu alokasi tabungan berhubungan
  * dengan produk pasar uang tertentu (berdasarkan nama, kata kunci, platform, atau ID).

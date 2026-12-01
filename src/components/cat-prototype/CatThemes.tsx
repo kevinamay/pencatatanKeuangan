@@ -29,6 +29,7 @@ import {
   MoneyMarketProduct,
   PlannedItem,
   FinancialGoal,
+  DebtItem,
   isSavingsMatchingMMProduct,
 } from "@/types/finance";
 import {
@@ -48,6 +49,7 @@ import { CatCoachCard } from "./CatCoachCard";
 import { DailyReminderBanner } from "./DailyReminderBanner";
 import { PlannedSummaryWidget } from "./PlannedSummaryWidget";
 import { GoalSummaryWidget } from "./GoalSummaryWidget";
+import { DebtSummaryWidget } from "./DebtSummaryWidget";
 
 export interface CatVariantProps {
   incomes: IncomeItem[];
@@ -56,11 +58,12 @@ export interface CatVariantProps {
   moneyMarket: MoneyMarketProduct[];
   plannedItems?: PlannedItem[];
   goals?: FinancialGoal[];
+  debts?: DebtItem[];
   selectedMonth: string;
   isBalanceHidden?: boolean;
   onToggleHideBalance?: () => void;
   onOpenQuickAdd: (type?: "income" | "expense" | "savings") => void;
-  onNavigateToTab?: (tab: "dashboard" | "transactions" | "savings" | "report" | "planned") => void;
+  onNavigateToTab?: (tab: "dashboard" | "transactions" | "savings" | "report" | "planned" | "debts") => void;
   onOpenAddPlanned?: () => void;
 }
 
@@ -472,6 +475,13 @@ export const Variant2TokyoPaper: React.FC<CatVariantProps> = (props) => {
       {/* 2.6. Celengan Impian / Financial Goal Tracker Widget */}
       <GoalSummaryWidget
         goals={props.goals || []}
+        onNavigateToTab={props.onNavigateToTab}
+        isBalanceHidden={props.isBalanceHidden}
+      />
+
+      {/* 2.7. Buku Hutang & Piutang Mandiri Widget */}
+      <DebtSummaryWidget
+        debts={props.debts || []}
         onNavigateToTab={props.onNavigateToTab}
         isBalanceHidden={props.isBalanceHidden}
       />
