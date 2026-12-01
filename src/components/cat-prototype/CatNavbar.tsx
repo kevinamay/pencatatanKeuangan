@@ -122,10 +122,10 @@ export const CatNavbar: React.FC<CatNavbarProps> = ({
           borderBottomColor: theme.cardBorder,
         }}
       >
-        <div className="max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between h-14 sm:h-16 gap-3">
+        <div className="max-w-7xl w-full mx-auto px-2.5 sm:px-5 lg:px-6 xl:px-8">
+          <div className="flex items-center justify-between h-14 sm:h-16 gap-1.5 sm:gap-2.5">
             {/* Logo with Dynamic Page-Specific Cat Mascot & Mobile/Tablet Hamburger */}
-            <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+            <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0 min-w-0">
               {/* Mobile / Tablet Hamburger Menu Button */}
               <button
                 type="button"
@@ -144,22 +144,22 @@ export const CatNavbar: React.FC<CatNavbarProps> = ({
               <button
                 type="button"
                 onClick={() => setActiveTab("dashboard")}
-                className="flex items-center gap-2.5 text-left group cursor-pointer"
+                className="flex items-center gap-1.5 sm:gap-2.5 text-left group cursor-pointer min-w-0"
                 title="Kembali ke Ringkasan"
               >
                 <div
-                  className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl flex items-center justify-center overflow-hidden shadow-2xs border transition-transform group-hover:scale-105 shrink-0"
+                  className="w-7 h-7 sm:w-9 sm:h-9 rounded-xl flex items-center justify-center overflow-hidden shadow-2xs border transition-transform group-hover:scale-105 shrink-0"
                   style={{
                     backgroundColor: theme.isDark ? "#1E293B" : theme.bgPage,
                     borderColor: theme.cardBorder,
                   }}
                 >
-                  <CatAnimation variant={tabAnimation} className="w-7 h-7 sm:w-8 sm:h-8" />
+                  <CatAnimation variant={tabAnimation} className="w-6 h-6 sm:w-8 sm:h-8" />
                 </div>
 
                 <div className="flex flex-col min-w-0">
                   <span
-                    className="text-sm sm:text-base font-black tracking-tight font-mono whitespace-nowrap"
+                    className="text-xs sm:text-sm xl:text-base font-black tracking-tight font-mono whitespace-nowrap"
                     style={{ color: theme.accent }}
                   >
                     {theme.navTitle}
@@ -175,7 +175,7 @@ export const CatNavbar: React.FC<CatNavbarProps> = ({
               </button>
             </div>
 
-            {/* Navigation Segmented Pill Bar (Desktop - Single Line, Zero Wrapping) */}
+            {/* Navigation Segmented Pill Bar (Desktop - Fits cleanly from 1024px lg to 4K) */}
             <nav
               className={`hidden lg:flex items-center gap-0.5 p-1 rounded-2xl border shadow-2xs shrink-0 ${
                 theme.isDark
@@ -193,7 +193,7 @@ export const CatNavbar: React.FC<CatNavbarProps> = ({
                     type="button"
                     onClick={() => setActiveTab(tab.id)}
                     title={tab.label}
-                    className={`flex items-center gap-1.5 text-xs font-bold transition-all py-1.5 px-3 rounded-xl whitespace-nowrap cursor-pointer ${
+                    className={`flex items-center gap-1 xl:gap-1.5 text-[11px] xl:text-xs font-bold transition-all py-1.5 px-2 xl:px-3 rounded-xl whitespace-nowrap cursor-pointer ${
                       active
                         ? theme.isDark
                           ? "bg-slate-800 text-white shadow-xs border border-white/10"
@@ -217,24 +217,24 @@ export const CatNavbar: React.FC<CatNavbarProps> = ({
             </nav>
 
             {/* Right Controls: Period Selector, Utility Icons & Quick Add CTA */}
-            <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <div className="flex items-center gap-1 sm:gap-1.5 xl:gap-2 shrink-0">
               {/* Compact Month Selector Pill */}
               <div
-                className="relative flex items-center px-2.5 py-2 rounded-xl text-xs font-bold border transition-colors cursor-pointer select-none whitespace-nowrap"
+                className="relative flex items-center px-2 sm:px-2.5 py-1.5 sm:py-2 rounded-xl text-[11px] sm:text-xs font-bold border transition-colors cursor-pointer select-none whitespace-nowrap"
                 style={{
                   backgroundColor: theme.isDark ? "#1E293B" : "#FAF7F2",
                   borderColor: theme.cardBorder,
                   color: theme.accent,
                 }}
               >
-                <Calendar className="w-3.5 h-3.5 mr-1.5 shrink-0" style={{ color: theme.accent }} />
-                <span className="xl:hidden font-bold text-xs whitespace-nowrap">
+                <Calendar className="w-3.5 h-3.5 mr-1 sm:mr-1.5 shrink-0" style={{ color: theme.accent }} />
+                <span className="xl:hidden font-bold whitespace-nowrap">
                   {currentMonthOption.shortLabel}
                 </span>
-                <span className="hidden xl:inline font-bold text-xs whitespace-nowrap">
+                <span className="hidden xl:inline font-bold whitespace-nowrap">
                   {currentMonthOption.label}
                 </span>
-                <ChevronDown className="w-3 h-3 ml-1 opacity-70 shrink-0" />
+                <ChevronDown className="w-3 h-3 ml-0.5 sm:ml-1 opacity-70 shrink-0" />
 
                 <select
                   value={selectedMonth}
@@ -254,12 +254,12 @@ export const CatNavbar: React.FC<CatNavbarProps> = ({
                 </select>
               </div>
 
-              {/* Backup & Export Icon Button (Desktop) */}
+              {/* Backup & Export Icon Button (Tablet/Desktop) */}
               {onOpenBackupExport && (
                 <button
                   type="button"
                   onClick={onOpenBackupExport}
-                  className="hidden sm:flex items-center justify-center w-9 h-9 rounded-xl border transition-all active:scale-95 cursor-pointer hover:bg-emerald-50/70"
+                  className="hidden sm:flex items-center justify-center w-8 h-8 xl:w-9 xl:h-9 rounded-xl border transition-all active:scale-95 cursor-pointer hover:bg-emerald-50/70 shrink-0"
                   style={{
                     backgroundColor: theme.isDark ? "#1E293B" : "#FAF7F2",
                     borderColor: theme.cardBorder,
@@ -267,16 +267,16 @@ export const CatNavbar: React.FC<CatNavbarProps> = ({
                   title="Ekspor Laporan Excel & Backup Database"
                   aria-label="Ekspor Laporan Excel & Backup Database"
                 >
-                  <FileSpreadsheet className="w-4 h-4 text-emerald-600" />
+                  <FileSpreadsheet className="w-3.5 h-3.5 xl:w-4 xl:h-4 text-emerald-600" />
                 </button>
               )}
 
-              {/* Security PIN & Email Icon Button (Desktop) */}
+              {/* Security PIN & Email Icon Button (Tablet/Desktop) */}
               {onOpenChangePin && (
                 <button
                   type="button"
                   onClick={onOpenChangePin}
-                  className="hidden sm:flex items-center justify-center w-9 h-9 rounded-xl border transition-all active:scale-95 cursor-pointer hover:bg-amber-50/70"
+                  className="hidden sm:flex items-center justify-center w-8 h-8 xl:w-9 xl:h-9 rounded-xl border transition-all active:scale-95 cursor-pointer hover:bg-amber-50/70 shrink-0"
                   style={{
                     backgroundColor: theme.isDark ? "#1E293B" : "#FAF7F2",
                     borderColor: theme.cardBorder,
@@ -284,7 +284,7 @@ export const CatNavbar: React.FC<CatNavbarProps> = ({
                   title="Keamanan PIN & Email Pemulihan"
                   aria-label="Keamanan PIN & Email Pemulihan"
                 >
-                  <KeyRound className="w-4 h-4 text-amber-700" />
+                  <KeyRound className="w-3.5 h-3.5 xl:w-4 xl:h-4 text-amber-700" />
                 </button>
               )}
 
@@ -292,15 +292,15 @@ export const CatNavbar: React.FC<CatNavbarProps> = ({
               <button
                 type="button"
                 onClick={onOpenQuickAdd}
-                className="px-3 py-2 sm:px-3.5 rounded-xl text-white text-xs font-bold tracking-wide transition-all shadow-xs hover:brightness-95 active:scale-95 flex items-center gap-1.5 shrink-0 whitespace-nowrap cursor-pointer"
+                className="px-2.5 py-1.5 sm:px-3 xl:px-3.5 sm:py-2 rounded-xl text-white text-[11px] sm:text-xs font-bold tracking-wide transition-all shadow-xs hover:brightness-95 active:scale-95 flex items-center gap-1 sm:gap-1.5 shrink-0 whitespace-nowrap cursor-pointer"
                 style={{
                   backgroundColor: theme.accent,
                 }}
                 title="Tambah Transaksi Baru"
               >
                 <PlusCircle className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
-                <span className="hidden sm:inline">Transaksi</span>
-                <span className="sm:hidden">Catat</span>
+                <span className="hidden xl:inline">Transaksi</span>
+                <span className="xl:hidden">Catat</span>
               </button>
             </div>
           </div>

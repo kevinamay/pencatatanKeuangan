@@ -245,10 +245,10 @@ export const CatReportView: React.FC<CatReportViewProps> = ({
         }}
       >
         {/* Header of Receipt */}
-        <div className="flex items-start justify-between border-b pb-6" style={{ borderColor: theme.cardBorder }}>
-          <div className="flex items-center gap-3">
+        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 border-b pb-6" style={{ borderColor: theme.cardBorder }}>
+          <div className="flex items-center gap-3 min-w-0">
             <div
-              className="w-12 h-12 rounded-2xl flex items-center justify-center p-1 border shadow-xs"
+              className="w-12 h-12 rounded-2xl flex items-center justify-center p-1 border shadow-xs shrink-0"
               style={{
                 backgroundColor: theme.bgPage,
                 borderColor: theme.cardBorder,
@@ -256,19 +256,19 @@ export const CatReportView: React.FC<CatReportViewProps> = ({
             >
               <CatAnimation variant={theme.pageAnimations.report} className="w-full h-full" />
             </div>
-            <div>
+            <div className="min-w-0">
               <span
-                className="text-lg font-black tracking-tighter uppercase font-mono block text-[#8B0000]"
+                className="text-base sm:text-lg font-black tracking-tighter uppercase font-mono block text-[#8B0000]"
               >
                 LEMBAR REKONSILIASI KEUANGAN
               </span>
-              <span className="text-[11px] font-bold text-slate-400 uppercase tracking-widest">
+              <span className="text-[10px] sm:text-[11px] font-bold text-slate-400 uppercase tracking-widest block">
                 FINPLAN KEBERLANJUTAN ARUS KAS PRIBADI
               </span>
             </div>
           </div>
 
-          <div className="text-right">
+          <div className="text-left sm:text-right shrink-0">
             <span className="text-[10px] font-bold text-slate-400 uppercase block">Bulan Alokasi</span>
             <span className="text-sm font-black font-mono text-slate-800">{selectedMonth}</span>
           </div>
@@ -313,42 +313,42 @@ export const CatReportView: React.FC<CatReportViewProps> = ({
 
           <div className="border rounded-2xl overflow-hidden divide-y text-xs font-semibold" style={{ borderColor: theme.cardBorder }}>
             {/* Income */}
-            <div className="p-3.5 flex items-center justify-between bg-emerald-50/50">
-              <span className="font-bold text-emerald-900 flex items-center gap-1.5">
-                <span>[+]</span> Total Gaji & Pemasukan Masuk
+            <div className="p-3 sm:p-3.5 flex items-center justify-between gap-2 bg-emerald-50/50">
+              <span className="font-bold text-emerald-900 flex items-center gap-1.5 min-w-0">
+                <span className="shrink-0">[+]</span> Total Gaji & Pemasukan Masuk
               </span>
-              <span className="font-black font-mono text-emerald-700">
+              <span className="font-black font-mono text-emerald-700 shrink-0 whitespace-nowrap">
                 {isBalanceHidden ? "Rp ••••••" : formatRupiah(totalIncome)}
               </span>
             </div>
 
             {/* Expense */}
-            <div className="p-3.5 flex items-center justify-between bg-rose-50/50">
-              <span className="font-bold text-rose-900 flex items-center gap-1.5">
-                <span>[-]</span> Total Seluruh Belanja / Pengeluaran
+            <div className="p-3 sm:p-3.5 flex items-center justify-between gap-2 bg-rose-50/50">
+              <span className="font-bold text-rose-900 flex items-center gap-1.5 min-w-0">
+                <span className="shrink-0">[-]</span> Total Seluruh Belanja / Pengeluaran
               </span>
-              <span className="font-black font-mono text-rose-700">
+              <span className="font-black font-mono text-rose-700 shrink-0 whitespace-nowrap">
                 {isBalanceHidden ? "(Rp ••••••)" : `(${formatRupiah(totalExpense)})`}
               </span>
             </div>
 
             {/* Savings (Salary Funded) */}
-            <div className="p-3.5 flex items-center justify-between bg-blue-50/50">
-              <span className="font-bold text-blue-900 flex items-center gap-1.5">
-                <span>[-]</span> Alokasi Tabungan & Investasi (Dari Gaji)
+            <div className="p-3 sm:p-3.5 flex items-center justify-between gap-2 bg-blue-50/50">
+              <span className="font-bold text-blue-900 flex items-center gap-1.5 min-w-0">
+                <span className="shrink-0">[-]</span> Alokasi Tabungan & Investasi (Dari Gaji)
               </span>
-              <span className="font-black font-mono text-blue-700">
+              <span className="font-black font-mono text-blue-700 shrink-0 whitespace-nowrap">
                 {isBalanceHidden ? "(Rp ••••••)" : `(${formatRupiah(salarySavings)})`}
               </span>
             </div>
 
             {/* External Savings (Informational) */}
             {externalSavings > 0 && (
-              <div className="p-3.5 flex items-center justify-between bg-slate-50 text-slate-500 text-[11px]">
-                <span className="flex items-center gap-1.5">
-                  <span>ℹ️</span> Investasi Tambahan (Di luar gaji / THR)
+              <div className="p-3 sm:p-3.5 flex items-center justify-between gap-2 bg-slate-50 text-slate-500 text-[11px]">
+                <span className="flex items-center gap-1.5 min-w-0">
+                  <span className="shrink-0">ℹ️</span> Investasi Tambahan (Di luar gaji / THR)
                 </span>
-                <span className="font-mono font-bold">
+                <span className="font-mono font-bold shrink-0 whitespace-nowrap">
                   {isBalanceHidden ? "+Rp ••••••" : `+${formatRupiah(externalSavings)}`}
                 </span>
               </div>
@@ -356,16 +356,16 @@ export const CatReportView: React.FC<CatReportViewProps> = ({
 
             {/* Net Remaining Salary */}
             <div
-              className="p-4 flex items-center justify-between text-sm"
+              className="p-3.5 sm:p-4 flex items-center justify-between gap-2 text-xs sm:text-sm"
               style={{
                 backgroundColor: isDeficit ? "#FEF2F2" : "#F8FAFC",
               }}
             >
-              <span className="font-black uppercase tracking-wider">
+              <span className="font-black uppercase tracking-wider min-w-0">
                 [=] Sisa Kas Bersih Tersedia (Net Cashflow)
               </span>
               <span
-                className={`font-black font-mono text-base ${
+                className={`font-black font-mono text-sm sm:text-base shrink-0 whitespace-nowrap ${
                   isDeficit ? "text-rose-600" : "text-slate-900"
                 }`}
               >

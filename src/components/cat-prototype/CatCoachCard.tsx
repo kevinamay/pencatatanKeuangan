@@ -132,7 +132,7 @@ export const CatCoachCard: React.FC<CatCoachCardProps> = ({
       {/* Background Accent Pill */}
       <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
         {/* Left: Mascot & Interactive Dialog */}
-        <div className="flex items-center gap-4 sm:gap-5 w-full sm:w-auto">
+        <div className="flex flex-col sm:flex-row items-center gap-4 sm:gap-5 w-full sm:w-auto">
           {/* Interactive Mascot Avatar with Click Reaction */}
           <div
             onClick={handlePetCat}

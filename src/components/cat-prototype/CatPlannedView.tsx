@@ -135,7 +135,7 @@ export const CatPlannedView: React.FC<CatPlannedViewProps> = ({
           </p>
         </div>
 
-        <div className="flex items-center gap-4">
+        <div className="flex flex-col sm:flex-row items-center gap-4">
           <InteractiveCatMascot
             animation={theme.pageAnimations.dashboard}
             theme={theme}
@@ -144,7 +144,7 @@ export const CatPlannedView: React.FC<CatPlannedViewProps> = ({
 
           <button
             onClick={() => setIsAddModalOpen(true)}
-            className="px-4 py-3 rounded-2xl text-white text-xs font-black shadow-md hover:brightness-110 active:scale-95 transition-all flex items-center gap-2"
+            className="px-4 py-3 rounded-2xl text-white text-xs font-black shadow-md hover:brightness-110 active:scale-95 transition-all flex items-center gap-2 whitespace-nowrap cursor-pointer"
             style={{ backgroundColor: theme.accent }}
           >
             <Plus className="w-4 h-4" />
@@ -222,7 +222,7 @@ export const CatPlannedView: React.FC<CatPlannedViewProps> = ({
         <div className="flex items-center gap-1.5 p-1 rounded-2xl bg-[#FAF7F2] border border-[#E8E2D8] overflow-x-auto">
           <button
             onClick={() => setFilterUrgency("all")}
-            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
+            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap shrink-0 cursor-pointer ${
               filterUrgency === "all"
                 ? "bg-white text-stone-900 shadow-2xs"
                 : "text-stone-500 hover:text-stone-900"
@@ -232,7 +232,7 @@ export const CatPlannedView: React.FC<CatPlannedViewProps> = ({
           </button>
           <button
             onClick={() => setFilterUrgency("penting")}
-            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
+            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap shrink-0 cursor-pointer ${
               filterUrgency === "penting"
                 ? "bg-rose-100 text-rose-800 shadow-2xs"
                 : "text-stone-500 hover:text-rose-700"
@@ -242,7 +242,7 @@ export const CatPlannedView: React.FC<CatPlannedViewProps> = ({
           </button>
           <button
             onClick={() => setFilterUrgency("keinginan")}
-            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
+            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap shrink-0 cursor-pointer ${
               filterUrgency === "keinginan"
                 ? "bg-amber-100 text-amber-900 shadow-2xs"
                 : "text-stone-500 hover:text-amber-700"
@@ -252,7 +252,7 @@ export const CatPlannedView: React.FC<CatPlannedViewProps> = ({
           </button>
           <button
             onClick={() => setFilterUrgency("santai")}
-            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
+            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap shrink-0 cursor-pointer ${
               filterUrgency === "santai"
                 ? "bg-emerald-100 text-emerald-900 shadow-2xs"
                 : "text-stone-500 hover:text-emerald-700"
@@ -304,8 +304,8 @@ export const CatPlannedView: React.FC<CatPlannedViewProps> = ({
               >
                 <div className="space-y-2">
                   {/* Top Badges */}
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-center flex-wrap gap-1.5">
                       {getUrgencyBadge(item.urgency)}
                       {item.itemType === "savings" ||
                       item.category === "Tabungan & Investasi" ||
@@ -352,7 +352,7 @@ export const CatPlannedView: React.FC<CatPlannedViewProps> = ({
                 </div>
 
                 {/* Bottom Row: Amount & Prominent Centang Button */}
-                <div className="pt-3 border-t border-[#E8E2D8] flex items-center justify-between gap-3">
+                <div className="pt-3 border-t border-[#E8E2D8] flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <span className="text-[10px] font-bold uppercase tracking-wider text-stone-400 block">
                       Estimasi Nominal

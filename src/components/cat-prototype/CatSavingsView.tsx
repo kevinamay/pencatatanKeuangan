@@ -358,7 +358,7 @@ export const CatSavingsView: React.FC<CatSavingsViewProps> = ({
             </p>
           </div>
 
-          <div className="flex items-center gap-5">
+          <div className="flex flex-col sm:flex-row items-center gap-4 sm:gap-5 w-full md:w-auto">
             <InteractiveCatMascot
               animation={theme.pageAnimations.savings}
               theme={theme}
@@ -366,7 +366,7 @@ export const CatSavingsView: React.FC<CatSavingsViewProps> = ({
             />
 
             <div
-              className="p-5 rounded-2xl border text-right min-w-[200px]"
+              className="p-4 sm:p-5 rounded-2xl border text-center sm:text-right w-full sm:w-auto sm:min-w-[200px]"
               style={{
                 backgroundColor: theme.isDark ? "#1F2937" : `${theme.accent}08`,
                 borderColor: theme.cardBorder,
@@ -444,7 +444,7 @@ export const CatSavingsView: React.FC<CatSavingsViewProps> = ({
                 <button
                   key={f.id}
                   onClick={() => setSavingsFilter(f.id as any)}
-                  className={`px-3 py-1 rounded-xl font-bold transition-all ${
+                  className={`px-3 py-1 rounded-xl font-bold transition-all whitespace-nowrap shrink-0 cursor-pointer ${
                     active
                       ? "text-white shadow-xs"
                       : theme.isDark
@@ -477,21 +477,21 @@ export const CatSavingsView: React.FC<CatSavingsViewProps> = ({
               filteredSavings.map((s) => (
                 <div
                   key={s.id}
-                  className="p-3 rounded-2xl border flex items-center justify-between gap-3 text-xs"
+                  className="p-3 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3 text-xs"
                   style={{
                     backgroundColor: theme.isDark ? "#1F2937" : theme.bgPage,
                     borderColor: theme.cardBorder,
                   }}
                 >
-                  <div>
-                    <div className="flex items-center gap-1.5">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1.5 flex-wrap">
                       <span
-                        className="font-black"
+                        className="font-black truncate max-w-full"
                         style={{ color: theme.isDark ? "#FFFFFF" : theme.textColor }}
                       >
                         {s.accountName || "Simpanan"}
                       </span>
-                      <span className="px-1.5 py-0.2 rounded text-[10px] font-bold bg-blue-100 text-blue-800">
+                      <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-blue-100 text-blue-800 shrink-0">
                         {s.targetType === "money_market"
                           ? "Pasar Uang"
                           : s.targetType === "emergency"
@@ -499,18 +499,18 @@ export const CatSavingsView: React.FC<CatSavingsViewProps> = ({
                           : "Target"}
                       </span>
                     </div>
-                    <span className="text-[10px] text-slate-400">
+                    <span className="text-[10px] text-slate-400 block truncate">
                       {formatTanggalIndo(s.date)} {s.note ? `• ${s.note}` : ""}
                     </span>
                   </div>
 
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center justify-between sm:justify-end gap-2 shrink-0">
                     <span className="font-black font-mono text-emerald-600">
                       {formatRupiah(s.amount)}
                     </span>
                     <button
                       onClick={() => handleDeleteSavings(s)}
-                      className="p-1 rounded text-slate-400 hover:text-rose-600"
+                      className="p-1 rounded text-slate-400 hover:text-rose-600 cursor-pointer"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
@@ -529,7 +529,7 @@ export const CatSavingsView: React.FC<CatSavingsViewProps> = ({
             borderColor: theme.cardBorder,
           }}
         >
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <TrendingUp className="w-5 h-5" style={{ color: theme.accent }} />
               <h3
@@ -541,7 +541,7 @@ export const CatSavingsView: React.FC<CatSavingsViewProps> = ({
             </div>
             <button
               onClick={() => setShowAddMMModal(true)}
-              className="px-3 py-1.5 rounded-xl text-white text-xs font-black shadow-xs active:scale-95 transition-all flex items-center gap-1"
+              className="px-3 py-1.5 rounded-xl text-white text-xs font-black shadow-xs active:scale-95 transition-all flex items-center gap-1 whitespace-nowrap cursor-pointer"
               style={{ backgroundColor: theme.accent }}
             >
               <PlusCircle className="w-3.5 h-3.5" />
@@ -582,16 +582,16 @@ export const CatSavingsView: React.FC<CatSavingsViewProps> = ({
                       borderColor: theme.cardBorder,
                     }}
                   >
-                    <div className="flex items-center justify-between">
-                      <div>
-                        <div className="flex items-center gap-2">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
                           <h4
                             className="font-black text-sm"
                             style={{ color: theme.isDark ? "#FFFFFF" : theme.textColor }}
                           >
                             {p.name}
                           </h4>
-                          <span className="px-1.5 py-0.5 rounded text-[10px] font-black uppercase bg-rose-100 text-rose-800">
+                          <span className="px-1.5 py-0.5 rounded text-[10px] font-black uppercase bg-rose-100 text-rose-800 shrink-0">
                             {p.platform}
                           </span>
                         </div>
@@ -600,7 +600,7 @@ export const CatSavingsView: React.FC<CatSavingsViewProps> = ({
                         </span>
                       </div>
 
-                      <div className="text-right">
+                      <div className="text-left sm:text-right shrink-0">
                         <span className="text-[10px] text-slate-400 block">Nilai Saat Ini</span>
                         <span
                           className="text-base font-black font-mono"
@@ -612,35 +612,35 @@ export const CatSavingsView: React.FC<CatSavingsViewProps> = ({
                     </div>
 
                     <div
-                      className="p-3 rounded-xl border grid grid-cols-3 gap-2 text-center text-xs"
+                      className="p-3 rounded-xl border grid grid-cols-1 sm:grid-cols-3 gap-2 text-left sm:text-center text-xs"
                       style={{
                         backgroundColor: theme.isDark ? "#111827" : "#FFFFFF",
                         borderColor: theme.cardBorder,
                       }}
                     >
-                      <div>
+                      <div className="flex sm:block items-center justify-between">
                         <span className="text-[10px] text-slate-400 block">Modal Pokok</span>
-                        <span className="font-black">{formatRupiah(effCapital)}</span>
+                        <span className="font-black font-mono">{formatRupiah(effCapital)}</span>
                       </div>
-                      <div>
+                      <div className="flex sm:block items-center justify-between">
                         <span className="text-[10px] text-slate-400 block">Imbal Hasil</span>
                         <span className="font-black text-rose-600">{p.returnRatePa}% /thn</span>
                       </div>
-                      <div>
+                      <div className="flex sm:block items-center justify-between">
                         <span className="text-[10px] text-slate-400 block">Keuntungan</span>
-                        <span className="font-black text-emerald-600">
+                        <span className="font-black font-mono text-emerald-600">
                           +{formatRupiah(calc.estimatedProfit)}
                         </span>
                       </div>
                     </div>
 
                     {/* Action buttons: Top Up / Tarik / Delete */}
-                    <div className="flex items-center justify-between pt-1">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1">
                       <span className="text-[10px] text-slate-400">
                         ~{formatRupiah(calc.monthlyReturn)} est. per bulan
                       </span>
 
-                      <div className="flex items-center gap-1.5">
+                      <div className="flex items-center flex-wrap gap-1.5">
                         <button
                           onClick={() => setShowInvestModal({ productId: p.id, mode: "topup" })}
                           className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold flex items-center gap-1 shadow-xs"

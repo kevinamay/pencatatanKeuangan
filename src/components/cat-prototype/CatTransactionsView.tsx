@@ -169,7 +169,7 @@ export const CatTransactionsView: React.FC<CatTransactionsViewProps> = ({
             </p>
           </div>
 
-          <div className="flex items-center gap-4">
+          <div className="flex flex-col sm:flex-row items-center gap-4">
             <InteractiveCatMascot
               animation={theme.pageAnimations.transactions}
               theme={theme}
@@ -178,7 +178,7 @@ export const CatTransactionsView: React.FC<CatTransactionsViewProps> = ({
 
             <button
               onClick={onOpenQuickAdd}
-              className="px-4 py-3 rounded-2xl text-white text-xs font-black shadow-md hover:brightness-110 active:scale-95 transition-all flex items-center gap-2"
+              className="px-4 py-3 rounded-2xl text-white text-xs font-black shadow-md hover:brightness-110 active:scale-95 transition-all flex items-center gap-2 whitespace-nowrap cursor-pointer"
               style={{ backgroundColor: theme.accent }}
             >
               <PlusCircle className="w-4 h-4" />
@@ -368,11 +368,11 @@ export const CatTransactionsView: React.FC<CatTransactionsViewProps> = ({
               return (
                 <div
                   key={tx.id}
-                  className={`p-4 sm:p-5 flex items-center justify-between gap-4 transition-colors ${
+                  className={`p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-4 transition-colors ${
                     theme.isDark ? "hover:bg-slate-800/50" : "hover:bg-slate-50/80"
                   }`}
                 >
-                  <div className="flex items-center gap-3 sm:gap-4 min-w-0">
+                  <div className="flex items-center gap-3 sm:gap-4 min-w-0 flex-1">
                     <div
                       className={`w-10 h-10 rounded-2xl flex items-center justify-center flex-shrink-0 text-base shadow-xs ${
                         isIncome
@@ -385,10 +385,10 @@ export const CatTransactionsView: React.FC<CatTransactionsViewProps> = ({
                       {isIncome ? "✨" : isExpense ? "🐟" : "🪙"}
                     </div>
 
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2 flex-wrap">
                         <h4
-                          className="text-sm font-black truncate"
+                          className="text-sm font-black truncate max-w-full"
                           style={{
                             color: theme.isDark ? "#FFFFFF" : theme.textColor,
                           }}
@@ -396,7 +396,7 @@ export const CatTransactionsView: React.FC<CatTransactionsViewProps> = ({
                           {tx.mainTitle}
                         </h4>
                         <span
-                          className={`px-2 py-0.5 rounded text-[10px] font-black uppercase ${
+                          className={`px-2 py-0.5 rounded text-[10px] font-black uppercase shrink-0 ${
                             isIncome
                               ? "bg-emerald-100 text-emerald-800"
                               : isExpense
@@ -407,8 +407,8 @@ export const CatTransactionsView: React.FC<CatTransactionsViewProps> = ({
                           {tx.categoryLabel}
                         </span>
                       </div>
-                      <div className="flex items-center gap-2 text-xs text-slate-400 mt-0.5">
-                        <span>{formatTanggalIndo(tx.date)}</span>
+                      <div className="flex items-center gap-2 text-xs text-slate-400 mt-0.5 min-w-0">
+                        <span className="shrink-0">{formatTanggalIndo(tx.date)}</span>
                         {tx.note && (
                           <>
                             <span>•</span>
@@ -420,7 +420,7 @@ export const CatTransactionsView: React.FC<CatTransactionsViewProps> = ({
                   </div>
 
                   {/* Amount & Actions */}
-                  <div className="flex items-center gap-3 sm:gap-4 flex-shrink-0">
+                  <div className="flex items-center justify-between sm:justify-end gap-3 sm:gap-4 flex-shrink-0 pl-13 sm:pl-0">
                     <span
                       className={`text-sm sm:text-base font-black font-mono ${
                         isIncome

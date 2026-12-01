@@ -586,7 +586,7 @@ export const CatDebtsView: React.FC<CatDebtsViewProps> = ({
 
         {/* Filter Chips: Jenis & Status */}
         <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#E8E2D8]/70">
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0 max-w-full">
             {(
               [
                 { id: "all", label: "Semua Jenis" },
@@ -598,7 +598,7 @@ export const CatDebtsView: React.FC<CatDebtsViewProps> = ({
                 key={opt.id}
                 type="button"
                 onClick={() => setTypeFilter(opt.id)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer ${
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition whitespace-nowrap shrink-0 cursor-pointer ${
                   typeFilter === opt.id
                     ? "bg-[#854D0E] text-white border-[#854D0E]"
                     : "bg-[#FAF7F2] text-stone-600 border-[#E8E2D8] hover:bg-stone-100"
@@ -609,7 +609,7 @@ export const CatDebtsView: React.FC<CatDebtsViewProps> = ({
             ))}
           </div>
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0 max-w-full">
             {(
               [
                 { id: "active", label: `Belum Lunas (${summary.activeCount})` },
@@ -621,7 +621,7 @@ export const CatDebtsView: React.FC<CatDebtsViewProps> = ({
                 key={opt.id}
                 type="button"
                 onClick={() => setStatusFilter(opt.id)}
-                className={`px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition cursor-pointer ${
+                className={`px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition whitespace-nowrap shrink-0 cursor-pointer ${
                   statusFilter === opt.id
                     ? "bg-stone-900 text-white border-stone-900"
                     : "bg-white text-stone-600 border-[#E8E2D8] hover:bg-stone-50"

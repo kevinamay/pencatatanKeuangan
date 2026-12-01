@@ -245,7 +245,7 @@ export const Variant2TokyoPaper: React.FC<CatVariantProps> = (props) => {
       />
 
       {/* 1. Hero: Tokyo Editorial Card with BIGGER Sleeping Kitty Mascot */}
-      <div className="rounded-3xl bg-white border border-[#E8E2D8] p-4 sm:p-8 sm:p-10 shadow-sm relative overflow-hidden transition-all duration-300 w-full max-w-full">
+      <div className="rounded-3xl bg-white border border-[#E8E2D8] p-5 sm:p-8 lg:p-10 shadow-sm relative overflow-hidden transition-all duration-300 w-full max-w-full">
         <div className="flex flex-col lg:flex-row items-center justify-between gap-6 sm:gap-8">
           {/* Left: Financial Statement */}
           <div className="space-y-3.5 text-center lg:text-left w-full max-w-xl min-w-0">
@@ -280,7 +280,7 @@ export const Variant2TokyoPaper: React.FC<CatVariantProps> = (props) => {
               )}
             </div>
 
-            <h1 className="text-3xl sm:text-5xl lg:text-6xl font-black text-[#292524] tracking-tight font-mono break-all sm:break-normal">
+            <h1 className="text-2xl sm:text-5xl lg:text-6xl font-black text-[#292524] tracking-tight font-mono break-words">
               {props.isBalanceHidden ? "Rp ••••••" : formatRupiah(stats.remainingSalary)}
             </h1>
 
@@ -377,7 +377,7 @@ export const Variant2TokyoPaper: React.FC<CatVariantProps> = (props) => {
             </div>
           </div>
           <div className="space-y-1">
-            <h3 className="text-3xl font-black text-stone-900 tracking-tight font-mono">
+            <h3 className="text-2xl sm:text-3xl font-black text-stone-900 tracking-tight font-mono break-words">
               {props.isBalanceHidden ? "Rp ••••••" : formatRupiah(stats.totalIncome)}
             </h3>
             <p className="text-xs text-stone-500 font-medium">
@@ -403,7 +403,7 @@ export const Variant2TokyoPaper: React.FC<CatVariantProps> = (props) => {
             </div>
           </div>
           <div className="space-y-1">
-            <h3 className="text-3xl font-black text-stone-900 tracking-tight font-mono">
+            <h3 className="text-2xl sm:text-3xl font-black text-stone-900 tracking-tight font-mono break-words">
               {props.isBalanceHidden ? "Rp ••••••" : formatRupiah(stats.totalExpense)}
             </h3>
             <p className="text-xs font-bold text-rose-700">
@@ -435,7 +435,7 @@ export const Variant2TokyoPaper: React.FC<CatVariantProps> = (props) => {
             </div>
           </div>
           <div className="space-y-1">
-            <h3 className="text-3xl font-black text-[#854D0E] tracking-tight font-mono">
+            <h3 className="text-2xl sm:text-3xl font-black text-[#854D0E] tracking-tight font-mono break-words">
               {props.isBalanceHidden ? "Rp ••••••" : formatRupiah(stats.totalSavings)}
             </h3>
             <p className="text-xs font-bold text-[#854D0E]">
@@ -594,7 +594,7 @@ export const Variant2TokyoPaper: React.FC<CatVariantProps> = (props) => {
               <p className="text-xs text-stone-400 font-medium">
                 Total Nilai (Modal + Keuntungan)
               </p>
-              <h3 className="text-3xl font-black text-white tracking-tight font-mono">
+              <h3 className="text-2xl sm:text-3xl font-black text-white tracking-tight font-mono break-words">
                 {props.isBalanceHidden ? "Rp ••••••" : formatRupiah(stats.mmSummary.totalValue)}
               </h3>
             </div>
@@ -710,7 +710,7 @@ export const Variant2TokyoPaper: React.FC<CatVariantProps> = (props) => {
               return (
                 <div
                   key={tx.id}
-                  className="py-3.5 flex items-center justify-between gap-4 hover:bg-[#FAF7F2]/60 px-2 rounded-xl transition-colors"
+                  className="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-4 hover:bg-[#FAF7F2]/60 px-2 rounded-xl transition-colors"
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     <div
@@ -724,12 +724,12 @@ export const Variant2TokyoPaper: React.FC<CatVariantProps> = (props) => {
                     >
                       {isIncome ? "↗" : isExpense ? "↘" : "🪙"}
                     </div>
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2">
-                        <span className="font-bold text-sm text-stone-900 truncate">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="font-bold text-sm text-stone-900 truncate max-w-full">
                           {tx.title}
                         </span>
-                        <span className="px-1.5 py-0.2 rounded text-[10px] font-bold bg-stone-100 text-stone-600">
+                        <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-stone-100 text-stone-600 shrink-0">
                           {tx.categoryLabel}
                         </span>
                       </div>
@@ -739,7 +739,7 @@ export const Variant2TokyoPaper: React.FC<CatVariantProps> = (props) => {
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-3 flex-shrink-0">
+                  <div className="flex items-center justify-between sm:justify-end gap-3 flex-shrink-0 pl-12 sm:pl-0">
                     <span
                       className={`text-sm font-black font-mono ${
                         isIncome
