@@ -123,14 +123,14 @@ export const CatNavbar: React.FC<CatNavbarProps> = ({
         }}
       >
         <div className="max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between h-14 sm:h-16 gap-2">
-            {/* Logo with Dynamic Page-Specific Cat Mascot & Mobile Hamburger */}
-            <div className="flex items-center gap-1.5 sm:gap-3 shrink min-w-0">
-              {/* Mobile Hamburger Menu Button */}
+          <div className="flex items-center justify-between h-14 sm:h-16 gap-3">
+            {/* Logo with Dynamic Page-Specific Cat Mascot & Mobile/Tablet Hamburger */}
+            <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+              {/* Mobile / Tablet Hamburger Menu Button */}
               <button
                 type="button"
                 onClick={() => setIsMobileSidebarOpen(true)}
-                className="p-1.5 rounded-xl transition-all md:hidden flex items-center justify-center active:scale-95 cursor-pointer shrink-0"
+                className="p-1.5 rounded-xl transition-all lg:hidden flex items-center justify-center active:scale-95 cursor-pointer shrink-0"
                 style={{
                   color: theme.accent,
                   backgroundColor: `${theme.accent}15`,
@@ -141,90 +141,100 @@ export const CatNavbar: React.FC<CatNavbarProps> = ({
                 <Menu className="w-5 h-5" />
               </button>
 
-              <div
-                className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl flex items-center justify-center overflow-hidden shadow-xs border transition-transform hover:scale-105 shrink-0"
-                style={{
-                  backgroundColor: theme.isDark ? "#1E293B" : theme.bgPage,
-                  borderColor: theme.cardBorder,
-                }}
-                title={`Mode Kucing: #${variantId} ${theme.name}`}
+              <button
+                type="button"
+                onClick={() => setActiveTab("dashboard")}
+                className="flex items-center gap-2.5 text-left group cursor-pointer"
+                title="Kembali ke Ringkasan"
               >
-                <CatAnimation variant={tabAnimation} className="w-7 h-7 sm:w-8 sm:h-8" />
-              </div>
+                <div
+                  className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl flex items-center justify-center overflow-hidden shadow-2xs border transition-transform group-hover:scale-105 shrink-0"
+                  style={{
+                    backgroundColor: theme.isDark ? "#1E293B" : theme.bgPage,
+                    borderColor: theme.cardBorder,
+                  }}
+                >
+                  <CatAnimation variant={tabAnimation} className="w-7 h-7 sm:w-8 sm:h-8" />
+                </div>
 
-              <div className="flex flex-col min-w-0 shrink">
-                <span
-                  className="text-sm sm:text-lg font-black tracking-tight font-mono truncate"
-                  style={{ color: theme.accent }}
-                >
-                  {theme.navTitle}
-                </span>
-                <span
-                  className={`text-[10px] font-semibold -mt-0.5 hidden md:inline truncate ${
-                    theme.isDark ? "text-slate-400" : "text-slate-500"
-                  }`}
-                >
-                  {theme.navSubtitle}
-                </span>
-              </div>
+                <div className="flex flex-col min-w-0">
+                  <span
+                    className="text-sm sm:text-base font-black tracking-tight font-mono whitespace-nowrap"
+                    style={{ color: theme.accent }}
+                  >
+                    {theme.navTitle}
+                  </span>
+                  <span
+                    className={`text-[10px] font-medium -mt-0.5 hidden 2xl:inline whitespace-nowrap ${
+                      theme.isDark ? "text-slate-400" : "text-stone-400"
+                    }`}
+                  >
+                    {theme.navSubtitle}
+                  </span>
+                </div>
+              </button>
             </div>
 
-            {/* Navigation Tabs (Desktop) */}
-            <nav className="hidden md:flex items-center gap-6">
+            {/* Navigation Segmented Pill Bar (Desktop - Single Line, Zero Wrapping) */}
+            <nav
+              className={`hidden lg:flex items-center gap-0.5 p-1 rounded-2xl border shadow-2xs shrink-0 ${
+                theme.isDark
+                  ? "bg-slate-900/80 border-white/10"
+                  : "bg-[#FAF7F2] border-[#E8E2D8]"
+              }`}
+              aria-label="Navigasi Utama"
+            >
               {navTabs.map((tab) => {
                 const active = activeTab === tab.id;
+                const Icon = tab.icon;
                 return (
                   <button
                     key={tab.id}
+                    type="button"
                     onClick={() => setActiveTab(tab.id)}
-                    className={`flex items-center gap-1.5 text-xs uppercase tracking-wider font-extrabold transition-all py-1.5 px-3 rounded-xl ${
+                    title={tab.label}
+                    className={`flex items-center gap-1.5 text-xs font-bold transition-all py-1.5 px-3 rounded-xl whitespace-nowrap cursor-pointer ${
                       active
-                        ? "shadow-xs"
+                        ? theme.isDark
+                          ? "bg-slate-800 text-white shadow-xs border border-white/10"
+                          : "bg-white shadow-xs border border-[#E8E2D8]"
                         : theme.isDark
-                        ? "text-slate-400 hover:text-white hover:bg-white/5"
-                        : "text-slate-600 hover:text-slate-900 hover:bg-slate-100"
+                        ? "text-slate-400 hover:text-white hover:bg-white/5 border border-transparent"
+                        : "text-stone-500 hover:text-stone-900 hover:bg-white/60 border border-transparent"
                     }`}
-                    style={
-                      active
-                        ? {
-                            backgroundColor: `${theme.accent}18`,
-                            color: theme.accent,
-                            borderColor: `${theme.accent}40`,
-                          }
-                        : {}
-                    }
+                    style={active && !theme.isDark ? { color: theme.accent } : undefined}
                   >
-                    <span
-                      className={`w-1.5 h-1.5 rounded-full transition-transform ${
-                        active ? "scale-100" : "scale-0"
-                      }`}
-                      style={{ backgroundColor: theme.accent }}
+                    <Icon
+                      className="w-3.5 h-3.5 shrink-0"
+                      style={{
+                        color: active ? theme.accent : undefined,
+                      }}
                     />
-                    <span>{tab.label}</span>
+                    <span>{tab.shortLabel}</span>
                   </button>
                 );
               })}
             </nav>
 
-            {/* Period Selector & Quick Add Button */}
-            <div className="flex items-center gap-1.5 sm:gap-3 flex-shrink-0">
-              {/* Native Select with Responsive Visuals */}
+            {/* Right Controls: Period Selector, Utility Icons & Quick Add CTA */}
+            <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+              {/* Compact Month Selector Pill */}
               <div
-                className="relative flex items-center px-2 py-1.5 sm:px-2.5 sm:py-1.5 rounded-xl text-xs font-extrabold border transition-colors cursor-pointer select-none"
+                className="relative flex items-center px-2.5 py-2 rounded-xl text-xs font-bold border transition-colors cursor-pointer select-none whitespace-nowrap"
                 style={{
-                  backgroundColor: theme.isDark ? "#1E293B" : `${theme.accent}10`,
+                  backgroundColor: theme.isDark ? "#1E293B" : "#FAF7F2",
                   borderColor: theme.cardBorder,
                   color: theme.accent,
                 }}
               >
-                <Calendar className="w-3.5 h-3.5 mr-1 flex-shrink-0" style={{ color: theme.accent }} />
-                <span className="sm:hidden font-bold text-xs whitespace-nowrap">
+                <Calendar className="w-3.5 h-3.5 mr-1.5 shrink-0" style={{ color: theme.accent }} />
+                <span className="xl:hidden font-bold text-xs whitespace-nowrap">
                   {currentMonthOption.shortLabel}
                 </span>
-                <span className="hidden sm:inline font-bold text-xs whitespace-nowrap">
+                <span className="hidden xl:inline font-bold text-xs whitespace-nowrap">
                   {currentMonthOption.label}
                 </span>
-                <ChevronDown className="w-3 h-3 ml-1 opacity-70 flex-shrink-0" />
+                <ChevronDown className="w-3 h-3 ml-1 opacity-70 shrink-0" />
 
                 <select
                   value={selectedMonth}
@@ -244,54 +254,53 @@ export const CatNavbar: React.FC<CatNavbarProps> = ({
                 </select>
               </div>
 
-              {/* Backup & Export Button (Desktop) */}
+              {/* Backup & Export Icon Button (Desktop) */}
               {onOpenBackupExport && (
                 <button
                   type="button"
                   onClick={onOpenBackupExport}
-                  className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition-all active:scale-95 cursor-pointer"
+                  className="hidden sm:flex items-center justify-center w-9 h-9 rounded-xl border transition-all active:scale-95 cursor-pointer hover:bg-emerald-50/70"
                   style={{
                     backgroundColor: theme.isDark ? "#1E293B" : "#FAF7F2",
                     borderColor: theme.cardBorder,
-                    color: theme.isDark ? "#E2E8F0" : "#44403C",
                   }}
                   title="Ekspor Laporan Excel & Backup Database"
+                  aria-label="Ekspor Laporan Excel & Backup Database"
                 >
-                  <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600" />
-                  <span>Ekspor</span>
+                  <FileSpreadsheet className="w-4 h-4 text-emerald-600" />
                 </button>
               )}
 
-              {/* Security PIN & Email Button (Desktop) */}
+              {/* Security PIN & Email Icon Button (Desktop) */}
               {onOpenChangePin && (
                 <button
                   type="button"
                   onClick={onOpenChangePin}
-                  className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition-all active:scale-95 cursor-pointer"
+                  className="hidden sm:flex items-center justify-center w-9 h-9 rounded-xl border transition-all active:scale-95 cursor-pointer hover:bg-amber-50/70"
                   style={{
                     backgroundColor: theme.isDark ? "#1E293B" : "#FAF7F2",
                     borderColor: theme.cardBorder,
-                    color: theme.isDark ? "#E2E8F0" : "#44403C",
                   }}
                   title="Keamanan PIN & Email Pemulihan"
+                  aria-label="Keamanan PIN & Email Pemulihan"
                 >
-                  <KeyRound className="w-3.5 h-3.5 text-amber-700" />
-                  <span>Keamanan</span>
+                  <KeyRound className="w-4 h-4 text-amber-700" />
                 </button>
               )}
 
-              {/* Quick Add Button */}
+              {/* Quick Add CTA Button */}
               <button
+                type="button"
                 onClick={onOpenQuickAdd}
-                className="px-2.5 py-1.5 sm:px-4 sm:py-2 rounded-xl text-white text-xs font-black tracking-wide uppercase transition-all shadow-xs active:scale-95 flex items-center gap-1 sm:gap-1.5 flex-shrink-0"
+                className="px-3 py-2 sm:px-3.5 rounded-xl text-white text-xs font-bold tracking-wide transition-all shadow-xs hover:brightness-95 active:scale-95 flex items-center gap-1.5 shrink-0 whitespace-nowrap cursor-pointer"
                 style={{
                   backgroundColor: theme.accent,
                 }}
                 title="Tambah Transaksi Baru"
               >
-                <PlusCircle className="w-3.5 h-3.5 sm:w-4 sm:h-4 flex-shrink-0" />
-                <span className="hidden sm:inline">+ Transaksi</span>
-                <span className="sm:hidden">+ Catat</span>
+                <PlusCircle className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+                <span className="hidden sm:inline">Transaksi</span>
+                <span className="sm:hidden">Catat</span>
               </button>
             </div>
           </div>
@@ -299,19 +308,19 @@ export const CatNavbar: React.FC<CatNavbarProps> = ({
       </header>
 
       {/* ============================================================== */}
-      {/* MOBILE SIDEBAR DRAWER (Slide-over Navigation for Handphone/Mobile) */}
+      {/* MOBILE SIDEBAR DRAWER (Slide-over Navigation for Handphone/Tablet) */}
       {/* ============================================================== */}
       {/* Backdrop */}
       {isMobileSidebarOpen && (
         <div
-          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs transition-opacity duration-300 md:hidden animate-fade-in"
+          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs transition-opacity duration-300 lg:hidden animate-fade-in"
           onClick={() => setIsMobileSidebarOpen(false)}
         />
       )}
 
       {/* Drawer Container */}
       <aside
-        className={`fixed top-0 bottom-0 left-0 z-50 w-72 max-w-[85vw] flex flex-col shadow-2xl transition-all duration-300 ease-in-out md:hidden ${
+        className={`fixed top-0 bottom-0 left-0 z-50 w-72 max-w-[85vw] flex flex-col shadow-2xl transition-all duration-300 ease-in-out lg:hidden ${
           isMobileSidebarOpen
             ? "translate-x-0 opacity-100 visible pointer-events-auto"
             : "-translate-x-full opacity-0 invisible pointer-events-none"
