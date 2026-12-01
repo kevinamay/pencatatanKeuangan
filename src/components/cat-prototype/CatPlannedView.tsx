@@ -127,12 +127,6 @@ export const CatPlannedView: React.FC<CatPlannedViewProps> = ({
           >
             Daftar Rencana & Wishlist
           </h1>
-          <p
-            className="text-xs sm:text-sm font-medium max-w-xl"
-            style={{ color: theme.mutedText }}
-          >
-            Catat barang, keinginan, atau tagihan yang masih wacana. <b>Saldo kas Anda belum berkurang</b> sampai Anda menekan tombol centang hijau.
-          </p>
         </div>
 
         <div className="flex flex-col sm:flex-row items-center gap-4">

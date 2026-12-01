@@ -162,12 +162,6 @@ export const CatReportView: React.FC<CatReportViewProps> = ({
           >
             Sertifikat & Lembar Rekonsiliasi
           </h1>
-          <p
-            className="text-xs sm:text-sm font-medium max-w-xl"
-            style={{ color: theme.mutedText }}
-          >
-            Audit neraca arus kas pribadi Anda. Memastikan setiap rupiah gaji teralokasi presisi tanpa kebocoran anggaran.
-          </p>
         </div>
 
         <div className="flex flex-col sm:flex-row items-center gap-4">

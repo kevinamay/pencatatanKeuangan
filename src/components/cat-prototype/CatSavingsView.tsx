@@ -350,12 +350,6 @@ export const CatSavingsView: React.FC<CatSavingsViewProps> = ({
             >
               Tabungan & Aset Pasar Uang
             </h1>
-            <p
-              className="text-xs sm:text-sm font-medium max-w-xl"
-              style={{ color: theme.mutedText }}
-            >
-              Pantau tabungan yang sudah ada digabungkan dengan tabungan yang dialokasikan ke instrumen pasar uang, lengkap dengan akumulasi keuntungan (imbal hasil) secara riil.
-            </p>
           </div>
 
           <div className="flex flex-col sm:flex-row items-center gap-4 sm:gap-5 w-full md:w-auto">

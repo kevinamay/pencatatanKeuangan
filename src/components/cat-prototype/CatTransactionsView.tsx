@@ -161,12 +161,6 @@ export const CatTransactionsView: React.FC<CatTransactionsViewProps> = ({
             >
               Daftar Transaksi & Riwayat Arus Kas
             </h1>
-            <p
-              className="text-xs sm:text-sm font-medium max-w-xl"
-              style={{ color: theme.mutedText }}
-            >
-              Pantau seluruh arus masuk gaji, pengeluaran belanja harian, dan alokasi simpanan tabungan per tanggal.
-            </p>
           </div>
 
           <div className="flex flex-col sm:flex-row items-center gap-4">
