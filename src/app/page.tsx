@@ -4,7 +4,7 @@ import React, { useState, useEffect } from "react";
 import dynamic from "next/dynamic";
 import { Navbar } from "@/components/Navbar";
 import { DashboardView } from "@/components/DashboardView";
-import { FinanceStorage } from "@/lib/storage";
+import { FinanceStorage, getLocalMonthString } from "@/lib/storage";
 import {
   IncomeItem,
   ExpenseItem,
@@ -91,7 +91,7 @@ export default function Home() {
   const [activeTab, setActiveTab] = useState<
     "dashboard" | "transactions" | "savings" | "report" | "planned" | "debts"
   >("dashboard");
-  const [selectedMonth, setSelectedMonth] = useState<string>("2026-11");
+  const [selectedMonth, setSelectedMonth] = useState<string>(() => getLocalMonthString());
   const [isQuickAddOpen, setIsQuickAddOpen] = useState(false);
   const [quickAddType, setQuickAddType] = useState<"income" | "expense" | "savings">("income");
 

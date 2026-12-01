@@ -14,8 +14,9 @@ import {
   SavingsFundingSource,
   PlannedItemUrgency,
   PlannedItemType,
+  GoalCategory,
 } from "@/types/finance";
-import { FinanceStorage } from "./storage";
+import { FinanceStorage, getLocalDateString, getLocalMonthString } from "./storage";
 
 export interface ExportDataPayload {
   month: string;
@@ -41,10 +42,13 @@ function formatRupiah(num: number): string {
 export function exportToExcel(payload: ExportDataPayload): void {
   const { month, incomes, expenses, savings, moneyMarket, plannedItems, debts = [] } = payload;
 
-  // Filter transaksi & gaji berdasarkan bulan yang dipilih jika ada
-  const filteredIncomes = month ? incomes.filter((i) => i.month === month) : incomes;
-  const filteredExpenses = month ? expenses.filter((e) => e.date.startsWith(month)) : expenses;
-  const filteredSavings = month ? savings.filter((s) => s.month === month) : savings;
+  // Filter transaksi & gaji secara konsisten berdasarkan bulan yang dipilih jika ada
+  const matchMonth = (itemMonth?: string, itemDate?: string) =>
+    !month || itemMonth === month || Boolean(itemDate && itemDate.startsWith(month));
+
+  const filteredIncomes = incomes.filter((i) => matchMonth(i.month, i.date));
+  const filteredExpenses = expenses.filter((e) => matchMonth(e.month, e.date));
+  const filteredSavings = savings.filter((s) => matchMonth(s.month, s.date));
 
   const totalIncome = filteredIncomes.reduce((acc, curr) => acc + (curr.amount || 0), 0);
   const totalExpense = filteredExpenses.reduce((acc, curr) => acc + (curr.amount || 0), 0);
@@ -235,7 +239,7 @@ export function exportToExcel(payload: ExportDataPayload): void {
   XLSX.utils.book_append_sheet(workbook, debtSheet, "Hutang & Piutang");
 
   // Unduh file ke komputer / HP
-  const filename = `Tokyo_Neko_Keuangan_${month || new Date().toISOString().slice(0, 10)}.xlsx`;
+  const filename = `Tokyo_Neko_Keuangan_${month || getLocalDateString()}.xlsx`;
   XLSX.writeFile(workbook, filename);
 }
 
@@ -255,7 +259,7 @@ export function exportBackupJson(payload: ExportDataPayload): void {
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
-  link.download = `Tokyo_Neko_Backup_${new Date().toISOString().slice(0, 10)}.json`;
+  link.download = `Tokyo_Neko_Backup_${getLocalDateString()}.json`;
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);
@@ -263,7 +267,7 @@ export function exportBackupJson(payload: ExportDataPayload): void {
 }
 
 /**
- * Membaca dan memvalidasi file JSON cadangan untuk dipulihkan ke database
+ * Membaca dan memvalidasi file JSON cadangan untuk dipulihkan ke database (dengan deduplikasi)
  */
 export async function restoreBackupJson(file: File): Promise<{ success: boolean; message: string; count?: number }> {
   try {
@@ -274,18 +278,42 @@ export async function restoreBackupJson(file: File): Promise<{ success: boolean;
       throw new Error("File backup tidak valid.");
     }
 
+    const todayStr = getLocalDateString();
+    const currentMonthStr = getLocalMonthString();
+
+    const existingIncomes = FinanceStorage.getIncomes();
+    const existingExpenses = FinanceStorage.getExpenses();
+    const existingSavings = FinanceStorage.getSavings();
+    const existingMM = FinanceStorage.getMoneyMarket();
+    const existingPlanned = FinanceStorage.getPlannedItems();
+    const existingGoals = FinanceStorage.getGoals();
+    const existingDebts = FinanceStorage.getDebts();
+
     let restoredCount = 0;
+    let skippedCount = 0;
 
     // 1. Incomes
     if (Array.isArray(data.incomes)) {
       for (const item of data.incomes) {
         if (item.amount) {
+          const date = item.date || todayStr;
+          const amount = Number(item.amount);
+          const source = item.source || "Gaji Utama";
+          const isDup = existingIncomes.some(
+            (e) =>
+              (item.id && e.id === item.id) ||
+              (e.date === date && e.amount === amount && e.source === source && (e.note || "") === (item.note || ""))
+          );
+          if (isDup) {
+            skippedCount++;
+            continue;
+          }
           await FinanceStorage.addIncome({
-            date: item.date || new Date().toISOString().slice(0, 10),
-            month: item.month || item.date?.slice(0, 7) || new Date().toISOString().slice(0, 7),
-            amount: Number(item.amount),
+            date,
+            month: item.month || date.slice(0, 7) || currentMonthStr,
+            amount,
             category: (item.category as IncomeCategory) || "Gaji Pokok",
-            source: item.source || "Gaji Utama",
+            source,
             note: item.note || "",
           });
           restoredCount++;
@@ -297,11 +325,27 @@ export async function restoreBackupJson(file: File): Promise<{ success: boolean;
     if (Array.isArray(data.expenses)) {
       for (const item of data.expenses) {
         if (item.amount) {
+          const date = item.date || todayStr;
+          const amount = Number(item.amount);
+          const category = (item.category as ExpenseCategory) || "Belanja Bulanan";
+          const isDup = existingExpenses.some(
+            (e) =>
+              (item.id && e.id === item.id) ||
+              (e.date === date &&
+                e.amount === amount &&
+                e.category === category &&
+                (e.title || "") === (item.title || "") &&
+                (e.note || "") === (item.note || ""))
+          );
+          if (isDup) {
+            skippedCount++;
+            continue;
+          }
           await FinanceStorage.addExpense({
-            date: item.date || new Date().toISOString().slice(0, 10),
-            month: item.month || item.date?.slice(0, 7) || new Date().toISOString().slice(0, 7),
-            amount: Number(item.amount),
-            category: (item.category as ExpenseCategory) || "Belanja Bulanan",
+            date,
+            month: item.month || date.slice(0, 7) || currentMonthStr,
+            amount,
+            category,
             title: item.title,
             note: item.note || "",
           });
@@ -314,13 +358,25 @@ export async function restoreBackupJson(file: File): Promise<{ success: boolean;
     if (Array.isArray(data.savings)) {
       for (const item of data.savings) {
         if (item.amount) {
+          const date = item.date || todayStr;
+          const amount = Number(item.amount);
+          const accountName = item.accountName || item.name || "Tabungan";
+          const isDup = existingSavings.some(
+            (e) =>
+              (item.id && e.id === item.id) ||
+              (e.date === date && e.amount === amount && e.accountName === accountName)
+          );
+          if (isDup) {
+            skippedCount++;
+            continue;
+          }
           await FinanceStorage.addSavings({
-            accountName: item.accountName || item.name || "Tabungan",
+            accountName,
             targetType: (item.targetType as SavingsTargetType) || "goal",
             fundingSource: (item.fundingSource as SavingsFundingSource) || "salary",
-            amount: Number(item.amount),
-            date: item.date || new Date().toISOString().slice(0, 10),
-            month: item.month || item.date?.slice(0, 7) || new Date().toISOString().slice(0, 7),
+            amount,
+            date,
+            month: item.month || date.slice(0, 7) || currentMonthStr,
             note: item.note,
           });
           restoredCount++;
@@ -332,12 +388,21 @@ export async function restoreBackupJson(file: File): Promise<{ success: boolean;
     if (Array.isArray(data.moneyMarket)) {
       for (const item of data.moneyMarket) {
         if (item.name) {
+          const isDup = existingMM.some(
+            (e) =>
+              (item.id && e.id === item.id) ||
+              e.name.trim().toLowerCase() === String(item.name).trim().toLowerCase()
+          );
+          if (isDup) {
+            skippedCount++;
+            continue;
+          }
           await FinanceStorage.addMoneyMarketProduct({
             name: item.name,
             platform: item.platform || "Bibit",
             initialCapital: Number(item.initialCapital || item.principalAmount || 0),
             returnRatePa: Number(item.returnRatePa || item.annualReturnRate || 5.5),
-            startDate: item.startDate || new Date().toISOString().slice(0, 10),
+            startDate: item.startDate || todayStr,
             accumulatedReturn: Number(item.accumulatedReturn || item.accumulatedProfit || 0),
             notes: item.notes,
           });
@@ -350,12 +415,25 @@ export async function restoreBackupJson(file: File): Promise<{ success: boolean;
     if (Array.isArray(data.plannedItems)) {
       for (const item of data.plannedItems) {
         if (item.title) {
+          const estimatedAmount = Number(item.estimatedAmount || 0);
+          const targetMonth = item.targetMonth || item.month || currentMonthStr;
+          const isDup = existingPlanned.some(
+            (e) =>
+              (item.id && e.id === item.id) ||
+              (e.title.trim().toLowerCase() === String(item.title).trim().toLowerCase() &&
+                e.estimatedAmount === estimatedAmount &&
+                e.targetMonth === targetMonth)
+          );
+          if (isDup) {
+            skippedCount++;
+            continue;
+          }
           await FinanceStorage.addPlannedItem({
             title: item.title,
-            estimatedAmount: Number(item.estimatedAmount || 0),
+            estimatedAmount,
             category: (item.category as any) || "Belanja Bulanan",
             urgency: (item.urgency as PlannedItemUrgency) || "penting",
-            targetMonth: item.targetMonth || item.month || new Date().toISOString().slice(0, 7),
+            targetMonth,
             itemType: (item.itemType as PlannedItemType) || "expense",
             savingsTargetType: item.savingsTargetType,
             note: item.note,
@@ -365,16 +443,65 @@ export async function restoreBackupJson(file: File): Promise<{ success: boolean;
       }
     }
 
-    // 6. Debts (Hutang & Piutang)
+    // 6. Financial Goals (Celengan Impian)
+    const goalsArray = Array.isArray(data.financialGoals)
+      ? data.financialGoals
+      : Array.isArray(data.goals)
+      ? data.goals
+      : [];
+    for (const item of goalsArray) {
+      if (item.title && item.targetAmount) {
+        const targetAmount = Number(item.targetAmount);
+        const isDup = existingGoals.some(
+          (e) =>
+            (item.id && e.id === item.id) ||
+            (e.title.trim().toLowerCase() === String(item.title).trim().toLowerCase() &&
+              e.targetAmount === targetAmount)
+        );
+        if (isDup) {
+          skippedCount++;
+          continue;
+        }
+        await FinanceStorage.addGoal({
+          title: item.title,
+          targetAmount,
+          currentAmount: Number(item.currentAmount || 0),
+          targetDate: item.targetDate || currentMonthStr,
+          category: (item.category as GoalCategory) || "lainnya",
+          iconEmoji: item.iconEmoji || "🎯",
+          note: item.note,
+          linkedMoneyMarketId: item.linkedMoneyMarketId,
+          linkedAccountName: item.linkedAccountName,
+        });
+        restoredCount++;
+      }
+    }
+
+    // 7. Debts (Hutang & Piutang)
     if (Array.isArray(data.debts)) {
       for (const item of data.debts) {
         if (item.personName && item.amount) {
+          const type = (item.type === "payable" ? "payable" : "receivable") as DebtType;
+          const amount = Number(item.amount);
+          const date = item.date || todayStr;
+          const isDup = existingDebts.some(
+            (e) =>
+              (item.id && e.id === item.id) ||
+              (e.type === type &&
+                e.personName.trim().toLowerCase() === String(item.personName).trim().toLowerCase() &&
+                e.amount === amount &&
+                e.date === date)
+          );
+          if (isDup) {
+            skippedCount++;
+            continue;
+          }
           await FinanceStorage.addDebt({
-            type: (item.type === "payable" ? "payable" : "receivable") as DebtType,
+            type,
             personName: item.personName,
-            amount: Number(item.amount),
+            amount,
             paidAmount: Number(item.paidAmount || 0),
-            date: item.date || new Date().toISOString().slice(0, 10),
+            date,
             note: item.note,
             isSettled: Boolean(item.isSettled),
             settledDate: item.settledDate,
@@ -385,9 +512,10 @@ export async function restoreBackupJson(file: File): Promise<{ success: boolean;
       }
     }
 
+    const skipInfo = skippedCount > 0 ? ` (${skippedCount} data duplikat dilewati)` : "";
     return {
       success: true,
-      message: `Berhasil memulihkan ${restoredCount} catatan data keuangan ke database.`,
+      message: `Berhasil memulihkan ${restoredCount} catatan baru ke database${skipInfo}.`,
       count: restoredCount,
     };
   } catch (err: any) {

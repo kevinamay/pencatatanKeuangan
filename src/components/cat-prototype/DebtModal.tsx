@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from "react";
 import { X, HandCoins, ArrowDownLeft, ArrowUpRight, User, Calendar, FileText } from "lucide-react";
 import { DebtItem, DebtType } from "@/types/finance";
-import { FinanceStorage } from "@/lib/storage";
+import { FinanceStorage, getLocalDateString } from "@/lib/storage";
 
 interface DebtModalProps {
   isOpen: boolean;
@@ -23,7 +23,7 @@ export const DebtModal: React.FC<DebtModalProps> = ({
   const [type, setType] = useState<DebtType>(defaultType);
   const [personName, setPersonName] = useState("");
   const [amountInput, setAmountInput] = useState("");
-  const [date, setDate] = useState(() => new Date().toISOString().split("T")[0]);
+  const [date, setDate] = useState(() => getLocalDateString());
   const [note, setNote] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -33,13 +33,13 @@ export const DebtModal: React.FC<DebtModalProps> = ({
       setType(editingDebt.type);
       setPersonName(editingDebt.personName);
       setAmountInput(String(editingDebt.amount));
-      setDate(editingDebt.date || new Date().toISOString().split("T")[0]);
+      setDate(editingDebt.date || getLocalDateString());
       setNote(editingDebt.note || "");
     } else {
       setType(defaultType);
       setPersonName("");
       setAmountInput("");
-      setDate(new Date().toISOString().split("T")[0]);
+      setDate(getLocalDateString());
       setNote("");
     }
   }, [isOpen, editingDebt, defaultType]);

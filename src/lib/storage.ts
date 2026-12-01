@@ -69,6 +69,54 @@ export function formatRupiah(value: number | string | undefined | null): string 
   }).format(num);
 }
 
+// Helper: Tanggal Lokal YYYY-MM-DD (hindari pergeseran H-1 akibat UTC pada 00:00-06:59 WIB)
+export function getLocalDateString(date: Date = new Date()): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, "0");
+  const d = String(date.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+// Helper: Bulan Lokal YYYY-MM
+export function getLocalMonthString(date: Date = new Date()): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, "0");
+  return `${y}-${m}`;
+}
+
+// Helper: Daftar Opsi Bulan Terurut Kronologis Terbaru ke Terlama (dinamis mengikuti bulan saat ini)
+const ID_MONTHS_LONG = [
+  "Januari", "Februari", "Maret", "April", "Mei", "Juni",
+  "Juli", "Agustus", "September", "Oktober", "November", "Desember",
+];
+const ID_MONTHS_SHORT = [
+  "Jan", "Feb", "Mar", "Apr", "Mei", "Jun",
+  "Jul", "Agu", "Sep", "Okt", "Nov", "Des",
+];
+
+export function getMonthOptions(): Array<{ value: string; label: string; shortLabel: string }> {
+  const now = new Date();
+  const options: Array<{ value: string; label: string; shortLabel: string }> = [];
+  const seen = new Set<string>();
+
+  // Mulai dari bulan saat ini mundur 12 bulan ke belakang (kronologis menurun)
+  for (let i = 0; i < 12; i++) {
+    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    const y = d.getFullYear();
+    const mIdx = d.getMonth();
+    const value = `${y}-${String(mIdx + 1).padStart(2, "0")}`;
+    if (!seen.has(value)) {
+      seen.add(value);
+      options.push({
+        value,
+        label: `${ID_MONTHS_LONG[mIdx]} ${y}`,
+        shortLabel: `${ID_MONTHS_SHORT[mIdx]} '${String(y).slice(-2)}`,
+      });
+    }
+  }
+  return options;
+}
+
 // Helper: Format Tanggal Indonesia
 export function formatTanggalIndo(dateStr: string): string {
   if (!dateStr) return "-";
@@ -551,6 +599,7 @@ export class FinanceStorage {
     setLocalData(LOCAL_STORAGE_KEYS.MONEY_MARKET, []);
     setLocalData(LOCAL_STORAGE_KEYS.PLANNED_ITEMS, []);
     setLocalData(LOCAL_STORAGE_KEYS.GOALS, []);
+    setLocalData(LOCAL_STORAGE_KEYS.DEBTS, []);
     this.notify();
 
     remove(ref(rtdb, "incomes")).catch(() => { });
@@ -559,6 +608,7 @@ export class FinanceStorage {
     remove(ref(rtdb, "money_market")).catch(() => { });
     remove(ref(rtdb, "planned_items")).catch(() => { });
     remove(ref(rtdb, "financial_goals")).catch(() => { });
+    remove(ref(rtdb, "debts")).catch(() => { });
   }
 
   // --- INCOMES (GAJI / PEMASUKAN) ---
@@ -623,8 +673,8 @@ export class FinanceStorage {
       ...current[idx],
       ...updated,
     };
-    current[idx] = merged;
-    setLocalData(LOCAL_STORAGE_KEYS.INCOMES, current);
+    const next = current.map((x, i) => (i === idx ? merged : x));
+    setLocalData(LOCAL_STORAGE_KEYS.INCOMES, next);
     this.notify();
 
     update(ref(rtdb, `incomes/${id}`), {
@@ -706,8 +756,8 @@ export class FinanceStorage {
       ...current[idx],
       ...updated,
     };
-    current[idx] = merged;
-    setLocalData(LOCAL_STORAGE_KEYS.EXPENSES, current);
+    const next = current.map((x, i) => (i === idx ? merged : x));
+    setLocalData(LOCAL_STORAGE_KEYS.EXPENSES, next);
     this.notify();
 
     update(ref(rtdb, `expenses/${id}`), {
@@ -785,7 +835,7 @@ export class FinanceStorage {
           platform: "Bibit",
           initialCapital: newItem.amount,
           returnRatePa: 5.5,
-          startDate: newItem.date || new Date().toISOString().split("T")[0],
+          startDate: newItem.date || getLocalDateString(),
           notes: newItem.note || "Otomatis dibuat dari alokasi tabungan",
           history: [
             {
@@ -850,8 +900,8 @@ export class FinanceStorage {
       ...current[idx],
       ...updated,
     };
-    current[idx] = merged;
-    setLocalData(LOCAL_STORAGE_KEYS.SAVINGS, current);
+    const next = current.map((x, i) => (i === idx ? merged : x));
+    setLocalData(LOCAL_STORAGE_KEYS.SAVINGS, next);
     this.notify();
 
     update(ref(rtdb, `savings/${id}`), {
@@ -931,26 +981,31 @@ export class FinanceStorage {
     note?: string
   ): Promise<void> {
     const current = this.getMoneyMarket();
-    const item = current.find((x) => x.id === id);
-    if (!item) return;
+    const idx = current.findIndex((x) => x.id === id);
+    if (idx === -1) return;
 
-    item.initialCapital += amount;
-    item.updatedAt = Date.now();
-    item.history = [
-      ...(item.history || []),
-      {
-        id: "h-" + Date.now(),
-        date: date || new Date().toISOString().split("T")[0],
-        type: "topup",
-        amount,
-        note: note || "Top Up Portofolio",
-      },
-    ];
+    const existing = current[idx];
+    const updatedItem: MoneyMarketProduct = {
+      ...existing,
+      initialCapital: existing.initialCapital + amount,
+      updatedAt: Date.now(),
+      history: [
+        ...(existing.history || []),
+        {
+          id: "h-" + Date.now(),
+          date: date || getLocalDateString(),
+          type: "topup",
+          amount,
+          note: note || "Top Up Portofolio",
+        },
+      ],
+    };
 
-    setLocalData(LOCAL_STORAGE_KEYS.MONEY_MARKET, current);
+    const next = current.map((x, i) => (i === idx ? updatedItem : x));
+    setLocalData(LOCAL_STORAGE_KEYS.MONEY_MARKET, next);
     this.notify();
 
-    set(ref(rtdb, `money_market/${id}`), item).catch((err) => {
+    set(ref(rtdb, `money_market/${id}`), updatedItem).catch((err) => {
       console.warn("RTDB topup gagal:", err.message);
     });
   }
@@ -963,26 +1018,31 @@ export class FinanceStorage {
     note?: string
   ): Promise<void> {
     const current = this.getMoneyMarket();
-    const item = current.find((x) => x.id === id);
-    if (!item) return;
+    const idx = current.findIndex((x) => x.id === id);
+    if (idx === -1) return;
 
-    item.initialCapital = Math.max(0, item.initialCapital - amount);
-    item.updatedAt = Date.now();
-    item.history = [
-      ...(item.history || []),
-      {
-        id: "h-" + Date.now(),
-        date: date || new Date().toISOString().split("T")[0],
-        type: "tarik",
-        amount,
-        note: note || "Jual / Tarik Dana Investasi",
-      },
-    ];
+    const existing = current[idx];
+    const updatedItem: MoneyMarketProduct = {
+      ...existing,
+      initialCapital: Math.max(0, existing.initialCapital - amount),
+      updatedAt: Date.now(),
+      history: [
+        ...(existing.history || []),
+        {
+          id: "h-" + Date.now(),
+          date: date || getLocalDateString(),
+          type: "tarik",
+          amount,
+          note: note || "Jual / Tarik Dana Investasi",
+        },
+      ],
+    };
 
-    setLocalData(LOCAL_STORAGE_KEYS.MONEY_MARKET, current);
+    const next = current.map((x, i) => (i === idx ? updatedItem : x));
+    setLocalData(LOCAL_STORAGE_KEYS.MONEY_MARKET, next);
     this.notify();
 
-    set(ref(rtdb, `money_market/${id}`), item).catch((err) => {
+    set(ref(rtdb, `money_market/${id}`), updatedItem).catch((err) => {
       console.warn("RTDB withdraw gagal:", err.message);
     });
   }
@@ -1058,8 +1118,8 @@ export class FinanceStorage {
       ...current[idx],
       ...cleanUpdated,
     };
-    current[idx] = merged;
-    setLocalData(LOCAL_STORAGE_KEYS.PLANNED_ITEMS, current);
+    const next = current.map((x, i) => (i === idx ? merged : x));
+    setLocalData(LOCAL_STORAGE_KEYS.PLANNED_ITEMS, next);
     this.notify();
 
     try {
@@ -1363,13 +1423,13 @@ export class FinanceStorage {
     };
     if (merged.currentAmount >= merged.targetAmount && !merged.isCompleted) {
       merged.isCompleted = true;
-      merged.completedDate = new Date().toISOString().split("T")[0];
+      merged.completedDate = getLocalDateString();
       cleanUpdated.isCompleted = true;
       cleanUpdated.completedDate = merged.completedDate;
     }
 
-    current[idx] = merged;
-    setLocalData(LOCAL_STORAGE_KEYS.GOALS, current);
+    const next = current.map((x, i) => (i === idx ? merged : x));
+    setLocalData(LOCAL_STORAGE_KEYS.GOALS, next);
     this.notify();
 
     try {
@@ -1472,7 +1532,7 @@ export class FinanceStorage {
     await this.updateGoal(goalId, {
       currentAmount: newCurrent,
       isCompleted,
-      completedDate: isCompleted ? new Date().toISOString().split("T")[0] : undefined,
+      completedDate: isCompleted ? getLocalDateString() : undefined,
       linkedMoneyMarketId: moneyMarketId || goal.linkedMoneyMarketId,
       linkedAccountName: sourceName,
     });
@@ -1495,7 +1555,7 @@ export class FinanceStorage {
     await this.updateGoal(goalId, {
       currentAmount: newCurrent,
       isCompleted,
-      completedDate: isCompleted ? new Date().toISOString().split("T")[0] : undefined,
+      completedDate: isCompleted ? getLocalDateString() : undefined,
       linkedMoneyMarketId: moneyMarketId || goal.linkedMoneyMarketId,
       linkedAccountName: sourceName,
     });
@@ -1570,7 +1630,7 @@ export class FinanceStorage {
       updated.paidAmount !== undefined ? Number(updated.paidAmount) : existing.paidAmount;
     const nextIsSettled = nextAmount > 0 && nextPaidAmount >= nextAmount;
     const nextSettledDate = nextIsSettled
-      ? updated.settledDate || existing.settledDate || new Date().toISOString().split("T")[0]
+      ? updated.settledDate || existing.settledDate || getLocalDateString()
       : undefined;
 
     const merged: DebtItem = {
@@ -1585,8 +1645,8 @@ export class FinanceStorage {
       updatedAt: Date.now(),
     };
 
-    current[idx] = merged;
-    setLocalData(LOCAL_STORAGE_KEYS.DEBTS, current);
+    const next = current.map((x, i) => (i === idx ? merged : x));
+    setLocalData(LOCAL_STORAGE_KEYS.DEBTS, next);
     this.notify();
 
     try {
@@ -1657,7 +1717,7 @@ export class FinanceStorage {
 
   public static async settleDebt(
     debtId: string,
-    date: string = new Date().toISOString().split("T")[0],
+    date: string = getLocalDateString(),
     note: string = "Pelunasan penuh"
   ): Promise<void> {
     const current = this.getDebts();

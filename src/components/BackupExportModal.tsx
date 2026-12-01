@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useRef } from "react";
+import React, { useState, useRef, useEffect } from "react";
 import {
   X,
   FileSpreadsheet,
@@ -38,6 +38,12 @@ export const BackupExportModal: React.FC<BackupExportModalProps> = ({
     success?: boolean;
     message?: string;
   }>({ loading: false });
+
+  useEffect(() => {
+    if (isOpen) {
+      setSelectedPeriod(dataPayload.month);
+    }
+  }, [isOpen, dataPayload.month]);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 

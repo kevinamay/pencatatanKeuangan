@@ -68,7 +68,7 @@ export interface CatVariantProps {
 }
 
 // Universal financial calculation matching original web formulas
-export function useFinanceStats(
+export function computeFinanceStats(
   incomes: IncomeItem[],
   expenses: ExpenseItem[],
   savings: SavingsAllocation[],
@@ -217,7 +217,7 @@ export function useFinanceStats(
 // =========================================================================
 export const Variant2TokyoPaper: React.FC<CatVariantProps> = (props) => {
   const theme = getCatThemeConfig(2);
-  const stats = useFinanceStats(
+  const stats = computeFinanceStats(
     props.incomes,
     props.expenses,
     props.savings,

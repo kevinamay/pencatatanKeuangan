@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { CatAnimation } from "./CatAnimations";
 import { getCatThemeConfig } from "./catThemeConfig";
+import { getMonthOptions } from "@/lib/storage";
 
 interface CatNavbarProps {
   activeTab: "dashboard" | "transactions" | "savings" | "report" | "planned" | "debts";
@@ -33,15 +34,7 @@ interface CatNavbarProps {
   onOpenChangePin?: () => void;
 }
 
-const MONTH_OPTIONS = [
-  { value: "2026-11", label: "November 2026", shortLabel: "Nov '26" },
-  { value: "2026-10", label: "Oktober 2026", shortLabel: "Okt '26" },
-  { value: "2026-09", label: "September 2026", shortLabel: "Sep '26" },
-  { value: "2026-08", label: "Agustus 2026", shortLabel: "Agu '26" },
-  { value: "2026-07", label: "Juli 2026", shortLabel: "Jul '26" },
-  { value: "2026-06", label: "Juni 2026", shortLabel: "Jun '26" },
-  { value: "2026-12", label: "Desember 2026", shortLabel: "Des '26" },
-];
+const MONTH_OPTIONS = getMonthOptions();
 
 export const CatNavbar: React.FC<CatNavbarProps> = ({
   activeTab,

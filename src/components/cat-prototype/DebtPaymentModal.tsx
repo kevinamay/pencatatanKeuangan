@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from "react";
 import { X, Coins, Calendar, FileText, CheckCircle2 } from "lucide-react";
 import { DebtItem } from "@/types/finance";
-import { FinanceStorage, formatRupiah } from "@/lib/storage";
+import { FinanceStorage, formatRupiah, getLocalDateString } from "@/lib/storage";
 
 interface DebtPaymentModalProps {
   isOpen: boolean;
@@ -17,7 +17,7 @@ export const DebtPaymentModal: React.FC<DebtPaymentModalProps> = ({
   debt,
 }) => {
   const [amountInput, setAmountInput] = useState("");
-  const [date, setDate] = useState(() => new Date().toISOString().split("T")[0]);
+  const [date, setDate] = useState(() => getLocalDateString());
   const [note, setNote] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -26,7 +26,7 @@ export const DebtPaymentModal: React.FC<DebtPaymentModalProps> = ({
   useEffect(() => {
     if (!isOpen || !debt) return;
     setAmountInput(String(Math.max(0, debt.amount - (debt.paidAmount || 0))));
-    setDate(new Date().toISOString().split("T")[0]);
+    setDate(getLocalDateString());
     setNote("");
   }, [isOpen, debt]);
 

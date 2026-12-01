@@ -56,7 +56,6 @@ export default function RootLayout({
       className={`${geistSans.variable} ${geistMono.variable} h-full light`}
     >
       <head>
-        <link rel="manifest" href="/manifest.webmanifest" />
         <meta name="mobile-web-app-capable" content="yes" />
       </head>
       <body className="min-h-full flex flex-col bg-[#FAF7F2] text-stone-900 antialiased selection:bg-amber-200 overflow-x-hidden w-full max-w-full">
