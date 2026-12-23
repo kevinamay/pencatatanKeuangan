@@ -154,19 +154,64 @@ export function getPaydayCycleInfo(
 }
 
 /**
- * Deteksi tanggal gajian dari pemasukan bulan ini (hanya kategori Gaji Pokok atau Tunjangan,
- * bukan hasil investasi/sampingan agar tidak salah mendeteksi tanggal gajian).
+ * Mengembalikan string bulan sebelumnya (YYYY-MM) dari bulan yang diberikan.
  */
-export function detectPaydayDateFromIncomes(monthIncomes: IncomeItem[]): string | null {
-  const gajiPokok = monthIncomes
-    .filter((i) => i.category === "Gaji Pokok" && !!i.date)
-    .sort((a, b) => b.date.localeCompare(a.date))[0];
-  if (gajiPokok) return gajiPokok.date;
+function getPreviousMonthStr(monthStr: string): string | null {
+  const [y, m] = monthStr.split("-").map(Number);
+  if (!y || !m || m < 1 || m > 12) return null;
+  const prev = new Date(y, m - 2, 1);
+  return `${prev.getFullYear()}-${String(prev.getMonth() + 1).padStart(2, "0")}`;
+}
 
-  const tunjangan = monthIncomes
-    .filter((i) => i.category === "Tunjangan" && !!i.date)
-    .sort((a, b) => b.date.localeCompare(a.date))[0];
-  return tunjangan?.date || null;
+/**
+ * Deteksi tanggal gajian untuk bulan terpilih:
+ * 1. Cari Gaji Pokok (atau Tunjangan) pada bulan terpilih (`selectedMonth`).
+ * 2. Jika bulan terpilih belum ada gajian (misal masih awal bulan sebelum tanggal gajian),
+ *    otomatis cek Gaji Pokok/Tunjangan bulan sebelumnya yang siklus 30 harinya masih
+ *    berlanjut memasuki bulan terpilih.
+ */
+export function detectPaydayDateFromIncomes(
+  allIncomes: IncomeItem[],
+  selectedMonth: string
+): string | null {
+  const pickFromList = (list: IncomeItem[]): string | null => {
+    const gajiPokok = list
+      .filter((i) => i.category === "Gaji Pokok" && !!i.date)
+      .sort((a, b) => b.date.localeCompare(a.date))[0];
+    if (gajiPokok) return gajiPokok.date;
+
+    const tunjangan = list
+      .filter((i) => i.category === "Tunjangan" && !!i.date)
+      .sort((a, b) => b.date.localeCompare(a.date))[0];
+    return tunjangan?.date || null;
+  };
+
+  const monthIncomes = allIncomes.filter((i) => i.month === selectedMonth);
+  const currentMonthPayday = pickFromList(monthIncomes);
+  if (currentMonthPayday) return currentMonthPayday;
+
+  const prevMonth = getPreviousMonthStr(selectedMonth);
+  if (!prevMonth) return null;
+
+  const prevPaydayStr = pickFromList(
+    allIncomes.filter((i) => i.month === prevMonth)
+  );
+  if (!prevPaydayStr) return null;
+
+  const prevPaydayDate = parseLocalDate(prevPaydayStr);
+  if (!prevPaydayDate) return null;
+
+  const prevCycleEnd = new Date(
+    prevPaydayDate.getFullYear(),
+    prevPaydayDate.getMonth(),
+    prevPaydayDate.getDate() + (PAYDAY_CYCLE_DAYS - 1)
+  );
+  const selectedMonthStart = `${selectedMonth}-01`;
+  if (toLocalDateStr(prevCycleEnd) >= selectedMonthStart) {
+    return prevPaydayStr;
+  }
+
+  return null;
 }
 
 export interface WalletSummaryResult {
@@ -228,8 +273,7 @@ export function computeWalletSummary(params: {
     filterByCycle,
   } = params;
 
-  const monthIncomes = incomes.filter((i) => i.month === selectedMonth);
-  const detectedIncomeDate = detectPaydayDateFromIncomes(monthIncomes);
+  const detectedIncomeDate = detectPaydayDateFromIncomes(incomes, selectedMonth);
   const effectivePaydayDate = customPaydayForMonth || detectedIncomeDate;
   const paydaySource: "custom" | "income" | "none" = customPaydayForMonth
     ? "custom"
@@ -242,7 +286,7 @@ export function computeWalletSummary(params: {
     filterByCycle && paydayCycle.paydayDateStr && paydayCycle.cycleEndDateStr
   );
 
-  // Filter pemasukan, pengeluaran & tabungan mengikuti siklus 30 hari bila tanggal gajian tersedia & aktif,
+  // Filter transaksi mengikuti siklus 30 hari bila tanggal gajian tersedia & aktif,
   // atau bulan kalender sebagai fallback.
   const inPeriod = (dateStr?: string, monthStr?: string): boolean => {
     if (isCycleFiltered && dateStr && paydayCycle.paydayDateStr && paydayCycle.cycleEndDateStr) {
@@ -253,7 +297,19 @@ export function computeWalletSummary(params: {
     return monthStr === selectedMonth;
   };
 
-  const periodIncomes = incomes.filter((i) => inPeriod(i.date, i.month));
+  // Hindari double-count Gaji Pokok siklus berikutnya pada bulan pendek (misal Feb 25 -> Mar 26)
+  const paydayLocal = parseLocalDate(paydayCycle.paydayDateStr || undefined);
+  const periodIncomes = incomes.filter((i) => {
+    if (!inPeriod(i.date, i.month)) return false;
+    if (isCycleFiltered && paydayLocal && i.category === "Gaji Pokok" && i.date) {
+      const incDate = parseLocalDate(i.date);
+      if (incDate) {
+        const diffDays = Math.round((incDate.getTime() - paydayLocal.getTime()) / MS_PER_DAY);
+        if (diffDays >= 20) return false;
+      }
+    }
+    return true;
+  });
   const periodExpenses = expenses.filter((e) => inPeriod(e.date, e.month));
   const periodSavings = savings.filter((s) => inPeriod(s.date, s.month));
 
