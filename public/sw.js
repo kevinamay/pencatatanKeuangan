@@ -1,5 +1,5 @@
 // Tokyo Neko Service Worker (PWA / WebAPK Engine)
-const CACHE_NAME = "tokyo-neko-pwa-v2";
+const CACHE_NAME = "tokyo-neko-pwa-v3";
 const OFFLINE_URL = "/offline.html";
 
 const ASSETS_TO_CACHE = [
@@ -43,8 +43,14 @@ self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET") return;
 
   const url = new URL(event.request.url);
-  // Don't intercept Firebase or external domains
-  if (url.origin !== self.location.origin) return;
+  // Don't intercept Firebase, external domains, or localhost dev servers
+  if (
+    url.origin !== self.location.origin ||
+    url.hostname === "localhost" ||
+    url.hostname === "127.0.0.1"
+  ) {
+    return;
+  }
 
   // HTML page navigations
   if (event.request.mode === "navigate") {
