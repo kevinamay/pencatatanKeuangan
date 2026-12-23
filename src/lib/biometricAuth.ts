@@ -10,6 +10,7 @@
 const BIOMETRIC_STORAGE_KEYS = {
   CREDENTIALS: "tokyo_neko_biometric_creds_v1",
   USER_HANDLE: "tokyo_neko_biometric_userid_v1",
+  AUTO_PROMPT: "tokyo_neko_biometric_auto_v1",
 };
 
 export interface BiometricCredentialRecord {
@@ -31,6 +32,8 @@ export interface BiometricAvailability {
 export interface BiometricActionResult {
   success: boolean;
   message: string;
+  cancelled?: boolean;
+  aborted?: boolean;
   record?: BiometricCredentialRecord;
 }
 
@@ -271,6 +274,23 @@ export class BiometricAuthService {
   }
 
   /**
+   * Mengecek apakah mode otomatis pindai sidik jari (default saat layar kunci tampil) aktif.
+   * Default: true (otomatis langsung memindai sidik jari seperti App Lock bawaan HP).
+   */
+  public static isAutoPromptEnabled(): boolean {
+    if (typeof window === "undefined") return true;
+    return localStorage.getItem(BIOMETRIC_STORAGE_KEYS.AUTO_PROMPT) !== "false";
+  }
+
+  /**
+   * Mengatur apakah sidik jari otomatis dipicu saat layar kunci muncul
+   */
+  public static setAutoPromptEnabled(enabled: boolean): void {
+    if (typeof window === "undefined") return;
+    localStorage.setItem(BIOMETRIC_STORAGE_KEYS.AUTO_PROMPT, enabled ? "true" : "false");
+  }
+
+  /**
    * Mendaftarkan sidik jari / biometrik perangkat untuk login
    */
   public static async register(
@@ -372,7 +392,9 @@ export class BiometricAuthService {
   /**
    * Memverifikasi sidik jari / biometrik untuk membuka kunci aplikasi
    */
-  public static async authenticate(): Promise<BiometricActionResult> {
+  public static async authenticate(options?: {
+    signal?: AbortSignal;
+  }): Promise<BiometricActionResult> {
     const availability = await this.getAvailability();
     if (!availability.supported || !availability.platformAvailable) {
       return {
@@ -397,6 +419,7 @@ export class BiometricAuthService {
       const expectedChallengeB64 = bufferToBase64Url(challenge);
 
       const assertion = (await navigator.credentials.get({
+        signal: options?.signal,
         publicKey: {
           challenge,
           rpId,
@@ -542,6 +565,22 @@ export class BiometricAuthService {
         record: matchedCred,
       };
     } catch (err) {
+      const errName = err instanceof DOMException || err instanceof Error ? err.name : "";
+      if (errName === "AbortError") {
+        return {
+          success: false,
+          cancelled: true,
+          aborted: true,
+          message: "",
+        };
+      }
+      if (errName === "NotAllowedError") {
+        return {
+          success: false,
+          cancelled: true,
+          message: mapWebAuthnError(err, "authenticate"),
+        };
+      }
       return {
         success: false,
         message: mapWebAuthnError(err, "authenticate"),
