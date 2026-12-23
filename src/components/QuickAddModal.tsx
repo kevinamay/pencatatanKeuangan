@@ -14,6 +14,8 @@ import {
   ExpenseCategory,
   SavingsTargetType,
   SavingsFundingSource,
+  WalletId,
+  resolveExpenseWalletId,
 } from "@/types/finance";
 import {
   FinanceStorage,
@@ -29,6 +31,7 @@ interface QuickAddModalProps {
   selectedMonth?: string;
   defaultMonth?: string;
   initialType?: "income" | "expense" | "savings";
+  initialWalletId?: WalletId;
   isCatMode?: boolean;
   catVariant?: number;
 }
@@ -39,6 +42,7 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
   selectedMonth,
   defaultMonth,
   initialType = "income",
+  initialWalletId,
   isCatMode = false,
   catVariant = 1,
 }) => {
@@ -48,11 +52,27 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
     initialType
   );
 
+  // Expense Specific
+  const [expenseTitle, setExpenseTitle] = useState<string>("");
+  const [expenseCategory, setExpenseCategory] = useState<ExpenseCategory>(
+    "Makan & Minuman"
+  );
+  const [expenseWallet, setExpenseWallet] = useState<WalletId>("makan");
+
   React.useEffect(() => {
     if (isOpen) {
       setActiveType(initialType);
+      if (initialWalletId === "makan") {
+        setExpenseCategory("Makan & Minuman");
+        setExpenseWallet("makan");
+      } else if (initialWalletId === "keseharian") {
+        setExpenseCategory("Hiburan & Gaya Hidup");
+        setExpenseWallet("keseharian");
+      } else if (initialWalletId === "investasi") {
+        setExpenseWallet("investasi");
+      }
     }
-  }, [isOpen, initialType]);
+  }, [isOpen, initialType, initialWalletId]);
 
   const [amount, setAmount] = useState<string>("");
   const [date, setDate] = useState<string>(() => new Date().toISOString().split("T")[0]);
@@ -61,12 +81,6 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
   // Income Specific
   const [incomeCategory, setIncomeCategory] = useState<IncomeCategory>("Gaji Pokok");
   const [incomeSource, setIncomeSource] = useState<string>("");
-
-  // Expense Specific
-  const [expenseTitle, setExpenseTitle] = useState<string>("");
-  const [expenseCategory, setExpenseCategory] = useState<ExpenseCategory>(
-    "Makan & Minuman"
-  );
 
   // Savings Specific
   const [savingsTarget, setSavingsTarget] = useState<SavingsTargetType>(
@@ -111,6 +125,7 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
           month,
           amount: parsedAmount,
           category: expenseCategory,
+          walletId: expenseWallet,
           title: expenseTitle.trim() || expenseCategory,
           note: note.trim(),
         });
@@ -323,9 +338,11 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
                 </label>
                 <select
                   value={expenseCategory}
-                  onChange={(e) =>
-                    setExpenseCategory(e.target.value as ExpenseCategory)
-                  }
+                  onChange={(e) => {
+                    const nextCat = e.target.value as ExpenseCategory;
+                    setExpenseCategory(nextCat);
+                    setExpenseWallet(resolveExpenseWalletId({ category: nextCat }));
+                  }}
                   className="w-full px-3.5 py-2.5 bg-[#FFF9F9] border border-[#FFD9D9] rounded-xl text-sm font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#8B0000]/40 focus:bg-white"
                 >
                   <option value="Makan & Minuman">Makan & Minuman</option>
@@ -363,6 +380,37 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
               </div>
             )}
           </div>
+
+          {/* Pilihan Sumber Dompet untuk Pengeluaran */}
+          {activeType === "expense" && (
+            <div className="p-3 bg-[#FFF0F0] rounded-2xl border border-[#FFD9D9] space-y-2">
+              <label className="block text-xs font-bold text-slate-800">
+                Potong dari Dompet
+              </label>
+              <div className="grid grid-cols-3 gap-1.5">
+                {(
+                  [
+                    { id: "makan", label: "🍽️ Makan" },
+                    { id: "keseharian", label: "🛍️ Keseharian" },
+                    { id: "investasi", label: "📈 Investasi" },
+                  ] as Array<{ id: WalletId; label: string }>
+                ).map((w) => (
+                  <button
+                    key={w.id}
+                    type="button"
+                    onClick={() => setExpenseWallet(w.id)}
+                    className={`py-2 px-2 rounded-xl text-[11px] font-bold transition-all cursor-pointer ${
+                      expenseWallet === w.id
+                        ? "bg-[#8B0000] text-white shadow-xs"
+                        : "bg-white text-slate-700 border border-[#FFD9D9] hover:text-[#8B0000]"
+                    }`}
+                  >
+                    {w.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
 
           {/* Pilihan Sumber Dana untuk Tabungan & Investasi */}
           {activeType === "savings" && (

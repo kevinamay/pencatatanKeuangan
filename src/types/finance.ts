@@ -38,12 +38,71 @@ export interface IncomeItem {
   createdAt: number;
 }
 
+export type WalletId = "makan" | "keseharian" | "investasi";
+
+export type WalletAllocationMode = "percentage" | "fixed";
+
+export interface WalletAllocationConfig {
+  month: string; // YYYY-MM atau "default"
+  mode: WalletAllocationMode;
+  customBudget?: number; // Opsional: jika > 0, dipakai sebagai basis pembagian; jika tidak, pakai total pemasukan bulan ini
+  percentages: {
+    makan: number;
+    keseharian: number;
+    investasi: number;
+  };
+  fixedAmounts: {
+    makan: number;
+    keseharian: number;
+    investasi: number;
+  };
+  updatedAt: number;
+}
+
+export const DEFAULT_WALLET_CONFIG: Omit<WalletAllocationConfig, "month" | "updatedAt"> = {
+  mode: "percentage",
+  percentages: {
+    makan: 35,
+    keseharian: 35,
+    investasi: 30,
+  },
+  fixedAmounts: {
+    makan: 1500000,
+    keseharian: 1500000,
+    investasi: 1000000,
+  },
+};
+
+/**
+ * Menentukan dompet asal dari suatu pengeluaran (eksplisit via walletId atau otomatis dari kategori).
+ */
+export function resolveExpenseWalletId(expense: {
+  walletId?: WalletId;
+  category?: ExpenseCategory | string;
+}): WalletId {
+  if (
+    expense.walletId === "makan" ||
+    expense.walletId === "keseharian" ||
+    expense.walletId === "investasi"
+  ) {
+    return expense.walletId;
+  }
+  if (
+    expense.category === "Makan & Minuman" ||
+    expense.category === "Belanja Bulanan"
+  ) {
+    return "makan";
+  }
+  return "keseharian";
+}
+
 export interface ExpenseItem {
   id: string;
   date: string; // YYYY-MM-DD
   month: string; // YYYY-MM
   amount: number;
   category: ExpenseCategory;
+  walletId?: WalletId;
   title?: string;
   note: string;
   createdAt: number;

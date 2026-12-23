@@ -63,7 +63,16 @@ export interface CatVariantProps {
   isBalanceHidden?: boolean;
   onToggleHideBalance?: () => void;
   onOpenQuickAdd: (type?: "income" | "expense" | "savings") => void;
-  onNavigateToTab?: (tab: "dashboard" | "transactions" | "savings" | "report" | "planned" | "debts") => void;
+  onNavigateToTab?: (
+    tab:
+      | "dashboard"
+      | "transactions"
+      | "savings"
+      | "wallets"
+      | "report"
+      | "planned"
+      | "debts"
+  ) => void;
   onOpenAddPlanned?: () => void;
 }
 

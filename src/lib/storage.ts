@@ -18,6 +18,8 @@ import {
   FinancialGoal,
   DebtItem,
   DebtPayment,
+  WalletAllocationConfig,
+  DEFAULT_WALLET_CONFIG,
   isSavingsMatchingMMProduct,
 } from "@/types/finance";
 
@@ -30,6 +32,7 @@ const LOCAL_STORAGE_KEYS = {
   PLANNED_ITEMS: "keuangan_planned_v2",
   GOALS: "keuangan_goals_v2",
   DEBTS: "keuangan_debts_v1",
+  WALLET_CONFIGS: "keuangan_wallet_configs_v1",
 };
 
 // Helper sanitasi objek untuk Firebase RTDB (menghapus undefined agar set / update tidak crash)
@@ -56,6 +59,7 @@ const DEFAULT_MONEY_MARKET: MoneyMarketProduct[] = [];
 const DEFAULT_PLANNED_ITEMS: PlannedItem[] = [];
 const DEFAULT_GOALS: FinancialGoal[] = [];
 const DEFAULT_DEBTS: DebtItem[] = [];
+const DEFAULT_WALLET_CONFIGS: Record<string, WalletAllocationConfig> = {};
 
 // Helper: Format Rupiah
 export function formatRupiah(value: number | string | undefined | null): string {
@@ -314,6 +318,9 @@ export class FinanceStorage {
     if (!localStorage.getItem(LOCAL_STORAGE_KEYS.DEBTS)) {
       setLocalData(LOCAL_STORAGE_KEYS.DEBTS, DEFAULT_DEBTS);
     }
+    if (!localStorage.getItem(LOCAL_STORAGE_KEYS.WALLET_CONFIGS)) {
+      setLocalData(LOCAL_STORAGE_KEYS.WALLET_CONFIGS, DEFAULT_WALLET_CONFIGS);
+    }
 
     // Hubungkan ke Realtime Database
     try {
@@ -527,6 +534,29 @@ export class FinanceStorage {
           this.notify();
         }
       );
+
+      // 8. Listener Wallet Allocations (Pembagian 3 Dompet: Makan, Keseharian, Investasi)
+      const walletRef = ref(rtdb, "wallet_allocations");
+      onValue(
+        walletRef,
+        (snapshot) => {
+          this.isFirebaseConnected = true;
+          if (snapshot.exists()) {
+            const data = snapshot.val();
+            if (data && typeof data === "object") {
+              setLocalData(LOCAL_STORAGE_KEYS.WALLET_CONFIGS, data);
+            }
+          } else {
+            setLocalData(LOCAL_STORAGE_KEYS.WALLET_CONFIGS, {});
+          }
+          this.notify();
+        },
+        (err) => {
+          console.warn("RTDB [wallet_allocations] error:", err.message);
+          this.isFirebaseConnected = false;
+          this.notify();
+        }
+      );
     } catch (e) {
       console.warn("RTDB init error:", e);
       this.isFirebaseConnected = false;
@@ -600,6 +630,7 @@ export class FinanceStorage {
     setLocalData(LOCAL_STORAGE_KEYS.PLANNED_ITEMS, []);
     setLocalData(LOCAL_STORAGE_KEYS.GOALS, []);
     setLocalData(LOCAL_STORAGE_KEYS.DEBTS, []);
+    setLocalData(LOCAL_STORAGE_KEYS.WALLET_CONFIGS, {});
     this.notify();
 
     remove(ref(rtdb, "incomes")).catch(() => { });
@@ -609,6 +640,7 @@ export class FinanceStorage {
     remove(ref(rtdb, "planned_items")).catch(() => { });
     remove(ref(rtdb, "financial_goals")).catch(() => { });
     remove(ref(rtdb, "debts")).catch(() => { });
+    remove(ref(rtdb, "wallet_allocations")).catch(() => { });
   }
 
   // --- INCOMES (GAJI / PEMASUKAN) ---
@@ -716,15 +748,19 @@ export class FinanceStorage {
     this.notify();
 
     // Sync ke Realtime Database
-    set(newRef, {
-      date: newItem.date,
-      month: newItem.month,
-      amount: newItem.amount,
-      category: newItem.category,
-      title: newItem.title || "",
-      note: newItem.note || "",
-      createdAt: newItem.createdAt,
-    })
+    set(
+      newRef,
+      cleanForFirebase({
+        date: newItem.date,
+        month: newItem.month,
+        amount: newItem.amount,
+        category: newItem.category,
+        walletId: newItem.walletId,
+        title: newItem.title || "",
+        note: newItem.note || "",
+        createdAt: newItem.createdAt,
+      })
+    )
       .then(() => {
         this.isFirebaseConnected = true;
         this.notify();
@@ -760,14 +796,18 @@ export class FinanceStorage {
     setLocalData(LOCAL_STORAGE_KEYS.EXPENSES, next);
     this.notify();
 
-    update(ref(rtdb, `expenses/${id}`), {
-      date: merged.date,
-      month: merged.month,
-      amount: merged.amount,
-      category: merged.category,
-      title: merged.title || "",
-      note: merged.note || "",
-    })
+    update(
+      ref(rtdb, `expenses/${id}`),
+      cleanForFirebase({
+        date: merged.date,
+        month: merged.month,
+        amount: merged.amount,
+        category: merged.category,
+        walletId: merged.walletId,
+        title: merged.title || "",
+        note: merged.note || "",
+      })
+    )
       .then(() => {
         this.isFirebaseConnected = true;
         this.notify();
@@ -1736,6 +1776,78 @@ export class FinanceStorage {
         isSettled: true,
         settledDate: date,
       });
+    }
+  }
+
+  // --- WALLET ALLOCATIONS (PEMBAGIAN 3 DOMPET: MAKAN, KESEHARIAN, INVESTASI) ---
+  public static getWalletConfigs(): Record<string, WalletAllocationConfig> {
+    return getLocalData<Record<string, WalletAllocationConfig>>(
+      LOCAL_STORAGE_KEYS.WALLET_CONFIGS,
+      DEFAULT_WALLET_CONFIGS
+    );
+  }
+
+  public static getWalletConfigForMonth(month: string): WalletAllocationConfig {
+    const all = this.getWalletConfigs();
+    const specific = all[month];
+    if (specific && specific.percentages && specific.fixedAmounts) {
+      return specific;
+    }
+    const fallback = all["default"];
+    if (fallback && fallback.percentages && fallback.fixedAmounts) {
+      return {
+        ...fallback,
+        month,
+      };
+    }
+    return {
+      month,
+      ...DEFAULT_WALLET_CONFIG,
+      percentages: { ...DEFAULT_WALLET_CONFIG.percentages },
+      fixedAmounts: { ...DEFAULT_WALLET_CONFIG.fixedAmounts },
+      updatedAt: 0,
+    };
+  }
+
+  public static async saveWalletConfig(
+    month: string,
+    config: Omit<WalletAllocationConfig, "month" | "updatedAt">,
+    saveAsDefault: boolean = true
+  ): Promise<void> {
+    const now = Date.now();
+    const entry: WalletAllocationConfig = {
+      ...config,
+      month,
+      updatedAt: now,
+    };
+
+    const current = { ...this.getWalletConfigs() };
+    current[month] = entry;
+    if (saveAsDefault) {
+      current["default"] = {
+        ...entry,
+        month: "default",
+      };
+    }
+
+    setLocalData(LOCAL_STORAGE_KEYS.WALLET_CONFIGS, current);
+    this.notify();
+
+    try {
+      await set(ref(rtdb, `wallet_allocations/${month}`), cleanForFirebase(entry));
+      if (saveAsDefault) {
+        await set(
+          ref(rtdb, "wallet_allocations/default"),
+          cleanForFirebase({ ...entry, month: "default" })
+        );
+      }
+      this.isFirebaseConnected = true;
+      this.notify();
+    } catch (err: unknown) {
+      console.warn(
+        "RTDB saveWalletConfig gagal:",
+        err instanceof Error ? err.message : String(err)
+      );
     }
   }
 }

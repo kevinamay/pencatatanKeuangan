@@ -13,6 +13,8 @@ import {
   PlannedItem,
   FinancialGoal,
   DebtItem,
+  WalletAllocationConfig,
+  WalletId,
 } from "@/types/finance";
 import {
   CatPrototypeSwitcher,
@@ -31,6 +33,7 @@ import { CatSavingsView } from "@/components/cat-prototype/CatSavingsView";
 import { CatReportView } from "@/components/cat-prototype/CatReportView";
 import { CatPlannedView } from "@/components/cat-prototype/CatPlannedView";
 import { CatDebtsView } from "@/components/cat-prototype/CatDebtsView";
+import { CatWalletsView } from "@/components/cat-prototype/CatWalletsView";
 import { getCatThemeConfig } from "@/components/cat-prototype/catThemeConfig";
 import { CatFooter } from "@/components/cat-prototype/CatFooter";
 import { SplashScreen } from "@/components/cat-prototype/SplashScreen";
@@ -89,11 +92,18 @@ const QuickAddModal = dynamic(
 
 export default function Home() {
   const [activeTab, setActiveTab] = useState<
-    "dashboard" | "transactions" | "savings" | "report" | "planned" | "debts"
+    | "dashboard"
+    | "transactions"
+    | "savings"
+    | "wallets"
+    | "report"
+    | "planned"
+    | "debts"
   >("dashboard");
   const [selectedMonth, setSelectedMonth] = useState<string>(() => getLocalMonthString());
   const [isQuickAddOpen, setIsQuickAddOpen] = useState(false);
   const [quickAddType, setQuickAddType] = useState<"income" | "expense" | "savings">("income");
+  const [quickAddWalletId, setQuickAddWalletId] = useState<WalletId | undefined>(undefined);
 
   // Tokyo Minimalist Paper Edition (Desain #2 Permanen)
   const [isCatMode, setIsCatMode] = useState<boolean>(true);
@@ -116,7 +126,14 @@ export default function Home() {
   };
 
   const openQuickAdd = (type?: "income" | "expense" | "savings") => {
+    setQuickAddWalletId(undefined);
     setQuickAddType(type || (activeTab === "savings" ? "savings" : "income"));
+    setIsQuickAddOpen(true);
+  };
+
+  const openQuickAddForWallet = (walletId: WalletId) => {
+    setQuickAddWalletId(walletId);
+    setQuickAddType(walletId === "investasi" ? "savings" : "expense");
     setIsQuickAddOpen(true);
   };
 
@@ -128,6 +145,7 @@ export default function Home() {
   const [plannedItems, setPlannedItems] = useState<PlannedItem[]>([]);
   const [goals, setGoals] = useState<FinancialGoal[]>([]);
   const [debts, setDebts] = useState<DebtItem[]>([]);
+  const [walletConfigs, setWalletConfigs] = useState<Record<string, WalletAllocationConfig>>({});
   const [isFirebaseConnected, setIsFirebaseConnected] = useState(false);
 
   // Subscribe to FinanceStorage updates & Cloud Sync
@@ -142,6 +160,7 @@ export default function Home() {
       setPlannedItems(FinanceStorage.getPlannedItems());
       setGoals(FinanceStorage.getGoals());
       setDebts(FinanceStorage.getDebts());
+      setWalletConfigs(FinanceStorage.getWalletConfigs());
       setIsFirebaseConnected(FinanceStorage.getFirebaseStatus());
     };
 
@@ -154,12 +173,13 @@ export default function Home() {
       if (
         tabParam === "transactions" ||
         tabParam === "savings" ||
+        tabParam === "wallets" ||
         tabParam === "report" ||
         tabParam === "dashboard" ||
         tabParam === "planned" ||
         tabParam === "debts"
       ) {
-        setActiveTab(tabParam as any);
+        setActiveTab(tabParam);
       }
       const actionParam = params.get("action");
       if (
@@ -316,6 +336,20 @@ export default function Home() {
           )
         )}
 
+        {activeTab === "wallets" && (
+          <CatWalletsView
+            incomes={incomes}
+            expenses={expenses}
+            savings={savings}
+            walletConfigs={walletConfigs}
+            selectedMonth={selectedMonth}
+            variantId={catVariant}
+            isBalanceHidden={isBalanceHidden}
+            onOpenQuickAddForWallet={openQuickAddForWallet}
+            onNavigateToSavings={() => setActiveTab("savings")}
+          />
+        )}
+
         {activeTab === "report" && (
           isCatMode ? (
             <CatReportView
@@ -369,9 +403,13 @@ export default function Home() {
       {isQuickAddOpen && (
         <QuickAddModal
           isOpen={isQuickAddOpen}
-          onClose={() => setIsQuickAddOpen(false)}
+          onClose={() => {
+            setIsQuickAddOpen(false);
+            setQuickAddWalletId(undefined);
+          }}
           selectedMonth={selectedMonth}
           initialType={quickAddType}
+          initialWalletId={quickAddWalletId}
           isCatMode={isCatMode}
           catVariant={catVariant}
         />

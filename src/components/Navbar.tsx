@@ -14,12 +14,29 @@ import {
   Menu,
   X,
   ChevronRight,
+  Wallet,
 } from "lucide-react";
 import { getMonthOptions } from "@/lib/storage";
 
 interface NavbarProps {
-  activeTab: "dashboard" | "transactions" | "savings" | "report" | "planned" | "debts";
-  setActiveTab: (tab: "dashboard" | "transactions" | "savings" | "report" | "planned" | "debts") => void;
+  activeTab:
+    | "dashboard"
+    | "transactions"
+    | "savings"
+    | "wallets"
+    | "report"
+    | "planned"
+    | "debts";
+  setActiveTab: (
+    tab:
+      | "dashboard"
+      | "transactions"
+      | "savings"
+      | "wallets"
+      | "report"
+      | "planned"
+      | "debts"
+  ) => void;
   selectedMonth: string;
   setSelectedMonth: (month: string) => void;
   isFirebaseConnected: boolean;
@@ -66,6 +83,13 @@ export const Navbar: React.FC<NavbarProps> = ({
       shortLabel: "Tabungan",
       desc: "Celengan impian & pasar uang",
       icon: TrendingUp,
+    },
+    {
+      id: "wallets" as const,
+      label: "Pembagian Dompet",
+      shortLabel: "Dompet",
+      desc: "Makan, keseharian & investasi",
+      icon: Wallet,
     },
     {
       id: "planned" as const,

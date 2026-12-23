@@ -17,14 +17,31 @@ import {
   FileSpreadsheet,
   KeyRound,
   HandCoins,
+  Wallet,
 } from "lucide-react";
 import { CatAnimation } from "./CatAnimations";
 import { getCatThemeConfig } from "./catThemeConfig";
 import { getMonthOptions } from "@/lib/storage";
 
 interface CatNavbarProps {
-  activeTab: "dashboard" | "transactions" | "savings" | "report" | "planned" | "debts";
-  setActiveTab: (tab: "dashboard" | "transactions" | "savings" | "report" | "planned" | "debts") => void;
+  activeTab:
+    | "dashboard"
+    | "transactions"
+    | "savings"
+    | "wallets"
+    | "report"
+    | "planned"
+    | "debts";
+  setActiveTab: (
+    tab:
+      | "dashboard"
+      | "transactions"
+      | "savings"
+      | "wallets"
+      | "report"
+      | "planned"
+      | "debts"
+  ) => void;
   selectedMonth: string;
   setSelectedMonth: (month: string) => void;
   isFirebaseConnected: boolean;
@@ -52,7 +69,10 @@ export const CatNavbar: React.FC<CatNavbarProps> = ({
 
   // Tab-specific animation for navbar mini badge
   const tabAnimation =
-    (activeTab !== "planned" && activeTab !== "debts" && theme.pageAnimations[activeTab]) ||
+    (activeTab !== "planned" &&
+      activeTab !== "debts" &&
+      activeTab !== "wallets" &&
+      theme.pageAnimations[activeTab]) ||
     theme.pageAnimations.dashboard;
 
   const currentMonthOption =
@@ -79,6 +99,13 @@ export const CatNavbar: React.FC<CatNavbarProps> = ({
       shortLabel: "Tabungan",
       desc: "Celengan impian & pasar uang",
       icon: TrendingUp,
+    },
+    {
+      id: "wallets" as const,
+      label: "Pembagian Dompet",
+      shortLabel: "Dompet",
+      desc: "Makan, keseharian & investasi",
+      icon: Wallet,
     },
     {
       id: "planned" as const,
