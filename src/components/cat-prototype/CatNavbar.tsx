@@ -274,8 +274,8 @@ export const CatNavbar: React.FC<CatNavbarProps> = ({
                     backgroundColor: theme.isDark ? "#1E293B" : "#FAF7F2",
                     borderColor: theme.cardBorder,
                   }}
-                  title="Keamanan PIN & Email Pemulihan"
-                  aria-label="Keamanan PIN & Email Pemulihan"
+                  title="Keamanan PIN, Sidik Jari & Email"
+                  aria-label="Keamanan PIN, Sidik Jari & Email"
                 >
                   <KeyRound className="w-3.5 h-3.5 xl:w-4 xl:h-4 text-amber-700" />
                 </button>
@@ -465,7 +465,7 @@ export const CatNavbar: React.FC<CatNavbarProps> = ({
               className="w-full py-2 px-3 rounded-xl text-[11px] font-bold flex items-center justify-center gap-1.5 border active:scale-95 transition-all cursor-pointer bg-[#FAF7F2] text-stone-600 border-[#E8E2D8] hover:bg-stone-100"
             >
               <KeyRound className="w-3.5 h-3.5 text-amber-700" />
-              <span>Keamanan PIN & Email</span>
+              <span>Keamanan PIN, Sidik Jari & Email</span>
             </button>
           )}
 
