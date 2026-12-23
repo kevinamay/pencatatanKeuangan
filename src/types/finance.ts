@@ -46,6 +46,7 @@ export interface WalletAllocationConfig {
   month: string; // YYYY-MM atau "default"
   mode: WalletAllocationMode;
   customBudget?: number; // Opsional: jika > 0, dipakai sebagai basis pembagian; jika tidak, pakai total pemasukan bulan ini
+  paydayDate?: string; // Opsional YYYY-MM-DD: tanggal gajian untuk siklus 30 hari ke depan (jika kosong, otomatis ambil tanggal Gaji Masuk)
   percentages: {
     makan: number;
     keseharian: number;

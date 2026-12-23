@@ -34,7 +34,7 @@ import {
   FinanceStorage,
   formatRupiah,
   formatTanggalIndo,
-  getLocalMonthString,
+  getLocalDateString,
 } from "@/lib/storage";
 import { getCatThemeConfig } from "./catThemeConfig";
 import { InteractiveCatMascot } from "./InteractiveCatMascot";
@@ -81,29 +81,84 @@ const PRESETS: Array<{
   },
 ];
 
-function getMonthDaysInfo(monthStr: string): {
-  daysInMonth: number;
+const MS_PER_DAY = 24 * 60 * 60 * 1000;
+const PAYDAY_CYCLE_DAYS = 30;
+
+function parseLocalDate(dateStr?: string): Date | null {
+  if (!dateStr) return null;
+  const parts = dateStr.split("-").map(Number);
+  if (parts.length !== 3 || parts.some((n) => isNaN(n))) return null;
+  return new Date(parts[0], parts[1] - 1, parts[2]);
+}
+
+function toLocalDateStr(date: Date): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, "0");
+  const d = String(date.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+function getPaydayCycleInfo(
+  paydayDateStr: string | null,
+  source: "custom" | "income" | "none"
+): {
+  paydayDateStr: string | null;
+  cycleEndDateStr: string | null;
+  source: "custom" | "income" | "none";
+  totalDays: number;
   remainingDays: number;
-  isCurrentMonth: boolean;
+  status: "active" | "upcoming" | "ended" | "no_date";
 } {
-  const [yStr, mStr] = monthStr.split("-");
-  const year = Number(yStr) || new Date().getFullYear();
-  const monthIdx = (Number(mStr) || new Date().getMonth() + 1) - 1;
-  const daysInMonth = new Date(year, monthIdx + 1, 0).getDate();
-  const currentMonth = getLocalMonthString();
-  const isCurrentMonth = monthStr === currentMonth;
-  if (isCurrentMonth) {
-    const today = new Date().getDate();
+  const payday = parseLocalDate(paydayDateStr || undefined);
+  if (!payday || !paydayDateStr) {
     return {
-      daysInMonth,
-      remainingDays: Math.max(1, daysInMonth - today + 1),
-      isCurrentMonth: true,
+      paydayDateStr: null,
+      cycleEndDateStr: null,
+      source: "none",
+      totalDays: PAYDAY_CYCLE_DAYS,
+      remainingDays: PAYDAY_CYCLE_DAYS,
+      status: "no_date",
     };
   }
+
+  const today = parseLocalDate(getLocalDateString())!;
+  const elapsedDays = Math.round((today.getTime() - payday.getTime()) / MS_PER_DAY);
+  const cycleEnd = new Date(
+    payday.getFullYear(),
+    payday.getMonth(),
+    payday.getDate() + (PAYDAY_CYCLE_DAYS - 1)
+  );
+  const cycleEndDateStr = toLocalDateStr(cycleEnd);
+
+  if (elapsedDays < 0) {
+    return {
+      paydayDateStr,
+      cycleEndDateStr,
+      source,
+      totalDays: PAYDAY_CYCLE_DAYS,
+      remainingDays: PAYDAY_CYCLE_DAYS,
+      status: "upcoming",
+    };
+  }
+
+  if (elapsedDays < PAYDAY_CYCLE_DAYS) {
+    return {
+      paydayDateStr,
+      cycleEndDateStr,
+      source,
+      totalDays: PAYDAY_CYCLE_DAYS,
+      remainingDays: PAYDAY_CYCLE_DAYS - elapsedDays,
+      status: "active",
+    };
+  }
+
   return {
-    daysInMonth,
-    remainingDays: daysInMonth,
-    isCurrentMonth: false,
+    paydayDateStr,
+    cycleEndDateStr,
+    source,
+    totalDays: PAYDAY_CYCLE_DAYS,
+    remainingDays: 0,
+    status: "ended",
   };
 }
 
@@ -177,6 +232,11 @@ export const CatWalletsView: React.FC<CatWalletsViewProps> = ({
   const [editingLimitWallet, setEditingLimitWallet] = useState<WalletId | null>(null);
   const [inlineLimitValue, setInlineLimitValue] = useState<string>("");
   const [isSavingInlineLimit, setIsSavingInlineLimit] = useState<boolean>(false);
+
+  // Inline edit tanggal gajian untuk siklus 30 hari ke depan
+  const [isEditingPayday, setIsEditingPayday] = useState<boolean>(false);
+  const [inlinePaydayValue, setInlinePaydayValue] = useState<string>("");
+  const [isSavingPayday, setIsSavingPayday] = useState<boolean>(false);
 
   // Expand rincian per dompet & edit transaksi
   const [expandedWallets, setExpandedWallets] = useState<Record<WalletId, boolean>>({
@@ -304,9 +364,34 @@ export const CatWalletsView: React.FC<CatWalletsViewProps> = ({
       }
     }
 
-    const monthDays = getMonthDaysInfo(selectedMonth);
+    // Tentukan tanggal gajian untuk siklus 30 hari ke depan:
+    // 1. Jika user mengatur tanggal gajian manual di bulan ini, pakai itu.
+    // 2. Jika tidak, otomatis cari tanggal Gaji Pokok (atau pemasukan terbesar/terbaru) bulan ini.
+    const autoGajiPokok = monthIncomes
+      .filter((i) => i.category === "Gaji Pokok" && i.date)
+      .sort((a, b) => b.date.localeCompare(a.date))[0];
+    const autoAnyIncome = monthIncomes
+      .filter((i) => !!i.date)
+      .sort((a, b) => b.amount - a.amount || b.date.localeCompare(a.date))[0];
+    const detectedIncomeDate = autoGajiPokok?.date || autoAnyIncome?.date || null;
+
+    const customPaydayForMonth = walletConfigs[selectedMonth]?.paydayDate || null;
+    const effectivePaydayDate = customPaydayForMonth || detectedIncomeDate;
+    const paydaySource: "custom" | "income" | "none" = customPaydayForMonth
+      ? "custom"
+      : detectedIncomeDate
+      ? "income"
+      : "none";
+
+    const paydayCycle = getPaydayCycleInfo(effectivePaydayDate, paydaySource);
     const dailyMakanBudget =
-      remMakan > 0 ? Math.floor(remMakan / monthDays.remainingDays) : 0;
+      paydayCycle.status === "ended"
+        ? allocMakan > 0
+          ? Math.floor(allocMakan / PAYDAY_CYCLE_DAYS)
+          : 0
+        : remMakan > 0
+        ? Math.floor(remMakan / Math.max(1, paydayCycle.remainingDays))
+        : 0;
 
     return {
       hasCustomBudget,
@@ -340,10 +425,11 @@ export const CatWalletsView: React.FC<CatWalletsViewProps> = ({
           ? activeConfig.percentages.investasi
           : pctOf(allocInvestasi),
       topKeseharianCat,
-      monthDays,
+      paydayCycle,
+      detectedIncomeDate,
       dailyMakanBudget,
     };
-  }, [activeConfig, totalIncome, walletItems, selectedMonth]);
+  }, [activeConfig, totalIncome, walletItems, selectedMonth, monthIncomes, walletConfigs]);
 
   // Kalkulasi live preview di panel editor
   const parseCurrencyInput = (raw: string) =>
@@ -377,6 +463,7 @@ export const CatWalletsView: React.FC<CatWalletsViewProps> = ({
         {
           mode: editMode,
           customBudget: editorCustomBudgetNum > 0 ? editorCustomBudgetNum : undefined,
+          paydayDate: walletConfigs[selectedMonth]?.paydayDate,
           percentages: {
             makan: Math.max(0, Math.min(100, Number(editPct.makan) || 0)),
             keseharian: Math.max(0, Math.min(100, Number(editPct.keseharian) || 0)),
@@ -458,6 +545,7 @@ export const CatWalletsView: React.FC<CatWalletsViewProps> = ({
         {
           mode: "fixed",
           customBudget: activeConfig.customBudget,
+          paydayDate: walletConfigs[selectedMonth]?.paydayDate,
           percentages: activeConfig.percentages,
           fixedAmounts: nextFixed,
         },
@@ -467,6 +555,34 @@ export const CatWalletsView: React.FC<CatWalletsViewProps> = ({
       setInlineLimitValue("");
     } finally {
       setIsSavingInlineLimit(false);
+    }
+  };
+
+  // Mulai / simpan / reset tanggal gajian (siklus 30 hari ke depan)
+  const startPaydayEdit = () => {
+    setInlinePaydayValue(
+      calculation.paydayCycle.paydayDateStr || getLocalDateString()
+    );
+    setIsEditingPayday(true);
+  };
+
+  const handleSavePaydayDate = async (nextDate?: string) => {
+    setIsSavingPayday(true);
+    try {
+      await FinanceStorage.saveWalletConfig(
+        selectedMonth,
+        {
+          mode: activeConfig.mode,
+          customBudget: activeConfig.customBudget,
+          paydayDate: nextDate || undefined,
+          percentages: activeConfig.percentages,
+          fixedAmounts: activeConfig.fixedAmounts,
+        },
+        false
+      );
+      setIsEditingPayday(false);
+    } finally {
+      setIsSavingPayday(false);
     }
   };
 
@@ -1335,25 +1451,106 @@ export const CatWalletsView: React.FC<CatWalletsViewProps> = ({
               </div>
             </div>
 
-            {/* Info Harian Praktis */}
-            <div className="p-3 rounded-2xl bg-[#FAF7F2] border border-[#E8E2D8] flex items-center justify-between gap-2">
-              <div>
-                <p className="text-[10px] font-bold uppercase tracking-wider text-stone-400">
-                  {calculation.monthDays.isCurrentMonth
-                    ? `Jatah Aman / Hari (${calculation.monthDays.remainingDays} hari lagi)`
-                    : `Rata-rata Jatah / Hari (${calculation.monthDays.daysInMonth} hari)`}
-                </p>
-                <p className="text-sm font-black font-mono text-stone-800 mt-0.5">
-                  {mask(calculation.dailyMakanBudget)}
-                  <span className="text-[10px] font-sans font-semibold text-stone-400">
-                    {" "}
-                    / hari
-                  </span>
-                </p>
+            {/* Info Harian Praktis (Siklus 30 Hari dari Tanggal Gajian) */}
+            <div className="p-3 rounded-2xl bg-[#FAF7F2] border border-[#E8E2D8] space-y-2">
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-stone-400">
+                    {calculation.paydayCycle.status === "active"
+                      ? `Jatah Aman / Hari (${calculation.paydayCycle.remainingDays} hari lagi)`
+                      : calculation.paydayCycle.status === "upcoming"
+                      ? `Jatah Aman / Hari (${calculation.paydayCycle.totalDays} hari ke depan)`
+                      : calculation.paydayCycle.status === "ended"
+                      ? `Siklus 30 Hari Selesai • Rata-rata / Hari`
+                      : `Jatah Aman / Hari (30 hari ke depan)`}
+                  </p>
+                  <p className="text-sm font-black font-mono text-stone-800 mt-0.5">
+                    {mask(calculation.dailyMakanBudget)}
+                    <span className="text-[10px] font-sans font-semibold text-stone-400">
+                      {" "}
+                      / hari
+                    </span>
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={startPaydayEdit}
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white hover:bg-amber-50 border border-[#E8E2D8] text-[10px] font-bold text-stone-600 shrink-0 cursor-pointer transition"
+                  title="Ubah tanggal gajian untuk hitungan 30 hari ke depan"
+                >
+                  <Calendar className="w-3 h-3 text-amber-700" />
+                  <span>Tgl Gajian</span>
+                </button>
               </div>
-              <span className="text-xs font-bold text-amber-800 bg-amber-100/70 px-2.5 py-1 rounded-xl">
-                {makanUsagePct}% terpakai
-              </span>
+
+              <p className="text-[10px] text-stone-500 leading-snug">
+                {calculation.paydayCycle.paydayDateStr &&
+                calculation.paydayCycle.cycleEndDateStr ? (
+                  <>
+                    Gajian{" "}
+                    <strong className="text-stone-700">
+                      {formatTanggalIndo(calculation.paydayCycle.paydayDateStr)}
+                    </strong>{" "}
+                    • 30 hari s/d{" "}
+                    <strong className="text-stone-700">
+                      {formatTanggalIndo(calculation.paydayCycle.cycleEndDateStr)}
+                    </strong>
+                  </>
+                ) : (
+                  <>
+                    Belum ada tanggal gajian tercatat (dihitung 30 hari penuh). Klik{" "}
+                    <strong>Tgl Gajian</strong> untuk mengatur.
+                  </>
+                )}
+              </p>
+
+              {/* Form Inline Ubah Tanggal Gajian */}
+              {isEditingPayday && (
+                <div className="pt-2 border-t border-[#E8E2D8] space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <label className="text-[10px] font-bold text-stone-700">
+                      Pilih Tanggal Gajian (Siklus 30 Hari):
+                    </label>
+                    {calculation.paydayCycle.source === "custom" &&
+                      calculation.detectedIncomeDate && (
+                        <button
+                          type="button"
+                          disabled={isSavingPayday}
+                          onClick={() => handleSavePaydayDate(undefined)}
+                          className="text-[10px] font-bold text-amber-800 hover:underline cursor-pointer"
+                        >
+                          Reset Otomatis
+                        </button>
+                      )}
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      type="date"
+                      value={inlinePaydayValue}
+                      onChange={(e) => setInlinePaydayValue(e.target.value)}
+                      className="flex-1 px-2.5 py-1.5 rounded-lg bg-white border border-amber-300 text-xs font-bold text-stone-800 outline-none focus:border-amber-600"
+                    />
+                    <button
+                      type="button"
+                      disabled={isSavingPayday || !inlinePaydayValue}
+                      onClick={() => handleSavePaydayDate(inlinePaydayValue)}
+                      className="p-1.5 rounded-lg bg-amber-700 hover:bg-amber-800 text-white cursor-pointer disabled:opacity-50"
+                      title="Simpan Tanggal Gajian"
+                    >
+                      <Check className="w-4 h-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setIsEditingPayday(false)}
+                      className="p-1.5 rounded-lg bg-stone-100 hover:bg-stone-200 text-stone-600 cursor-pointer"
+                      title="Batal"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           </div>
 
