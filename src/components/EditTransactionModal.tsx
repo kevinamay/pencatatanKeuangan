@@ -15,9 +15,11 @@ import {
   ExpenseCategory,
   SavingsTargetType,
   WalletId,
+  isFoodExpenseText,
   resolveExpenseWalletId,
 } from "@/types/finance";
 import { FinanceStorage, formatRupiah } from "@/lib/storage";
+import { WalletPicker } from "@/components/WalletPicker";
 
 export interface EditableTransaction {
   id: string;
@@ -57,7 +59,8 @@ export const EditTransactionModal: React.FC<EditTransactionModalProps> = ({
   const [expenseCategory, setExpenseCategory] = useState<ExpenseCategory>(
     "Makan & Minuman"
   );
-  const [expenseWallet, setExpenseWallet] = useState<WalletId>("makan");
+  const [expenseWallet, setExpenseWallet] = useState<WalletId>("keseharian");
+  const [isWalletManual, setIsWalletManual] = useState<boolean>(false);
 
   // Income
   const [incomeSource, setIncomeSource] = useState<string>("");
@@ -86,9 +89,9 @@ export const EditTransactionModal: React.FC<EditTransactionModalProps> = ({
             walletId: transaction.walletId,
             title: transaction.title,
             note: transaction.note,
-            category: cat,
           })
         );
+        setIsWalletManual(false);
       } else if (transaction.txType === "income") {
         setIncomeSource(transaction.source || "");
         setIncomeCategory((transaction.category as IncomeCategory) || "Gaji Pokok");
@@ -126,14 +129,21 @@ export const EditTransactionModal: React.FC<EditTransactionModalProps> = ({
         });
         setSuccessMsg("Pemasukan berhasil diperbarui!");
       } else if (transaction.txType === "expense") {
+        const finalTitle = expenseTitle.trim() || expenseCategory;
+        const finalNote = note.trim();
+        const nextWalletId: WalletId = isWalletManual
+          ? expenseWallet
+          : isFoodExpenseText(finalTitle, finalNote)
+          ? "makan"
+          : "keseharian";
         await FinanceStorage.updateExpense(transaction.id, {
           date,
           month,
           amount: parsedAmount,
           category: expenseCategory,
-          walletId: expenseWallet,
-          title: expenseTitle.trim() || expenseCategory,
-          note: note.trim(),
+          walletId: nextWalletId,
+          title: finalTitle,
+          note: finalNote,
         });
         setSuccessMsg("Pengeluaran berhasil diperbarui!");
       } else if (transaction.txType === "savings") {
@@ -228,7 +238,15 @@ export const EditTransactionModal: React.FC<EditTransactionModalProps> = ({
                 required
                 placeholder="Contoh: Makan Siang, Beli Baju, Servis Motor"
                 value={expenseTitle}
-                onChange={(e) => setExpenseTitle(e.target.value)}
+                onChange={(e) => {
+                  const nextTitle = e.target.value;
+                  setExpenseTitle(nextTitle);
+                  if (!isWalletManual) {
+                    setExpenseWallet(
+                      isFoodExpenseText(nextTitle, note) ? "makan" : "keseharian"
+                    );
+                  }
+                }}
                 className="w-full px-4 py-3 bg-[#FFF9F9] border border-[#FFD9D9] rounded-2xl text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#8B0000]/40 focus:bg-white placeholder:text-slate-400"
               />
             </div>
@@ -348,33 +366,16 @@ export const EditTransactionModal: React.FC<EditTransactionModalProps> = ({
 
           {/* Pilihan Sumber Dompet saat Edit Pengeluaran */}
           {transaction.txType === "expense" && (
-            <div className="p-3 bg-[#FFF0F0] rounded-2xl border border-[#FFD9D9] space-y-2">
-              <label className="block text-xs font-bold text-slate-800">
-                Potong dari Dompet
-              </label>
-              <div className="grid grid-cols-3 gap-1.5">
-                {(
-                  [
-                    { id: "makan", label: "🍽️ Makan" },
-                    { id: "keseharian", label: "🛍️ Keseharian" },
-                    { id: "investasi", label: "📈 Investasi" },
-                  ] as Array<{ id: WalletId; label: string }>
-                ).map((w) => (
-                  <button
-                    key={w.id}
-                    type="button"
-                    onClick={() => setExpenseWallet(w.id)}
-                    className={`py-2 px-2 rounded-xl text-[11px] font-bold transition-all cursor-pointer ${
-                      expenseWallet === w.id
-                        ? "bg-[#8B0000] text-white shadow-xs"
-                        : "bg-white text-slate-700 border border-[#FFD9D9] hover:text-[#8B0000]"
-                    }`}
-                  >
-                    {w.label}
-                  </button>
-                ))}
-              </div>
-            </div>
+            <WalletPicker
+              value={expenseWallet}
+              onChange={(w) => {
+                setExpenseWallet(w);
+                setIsWalletManual(true);
+              }}
+              helperText={
+                isWalletManual ? "Dipilih manual" : "Otomatis dari judul"
+              }
+            />
           )}
 
           {/* Pilihan Sumber Dana saat Edit Tabungan */}

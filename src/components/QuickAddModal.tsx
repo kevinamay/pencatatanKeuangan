@@ -24,6 +24,7 @@ import {
 import { LottieAnimation } from "@/components/LottieAnimation";
 import { CatAnimation } from "./cat-prototype/CatAnimations";
 import { getCatThemeConfig } from "./cat-prototype/catThemeConfig";
+import { WalletPicker } from "@/components/WalletPicker";
 
 interface QuickAddModalProps {
   isOpen: boolean;
@@ -66,11 +67,11 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
       if (initialWalletId === "makan") {
         setExpenseCategory("Makan & Minuman");
         setExpenseWallet("makan");
-        setIsWalletManual(true);
+        setIsWalletManual(false);
       } else if (initialWalletId === "keseharian") {
         setExpenseCategory("Hiburan & Gaya Hidup");
         setExpenseWallet("keseharian");
-        setIsWalletManual(true);
+        setIsWalletManual(false);
       } else if (initialWalletId === "investasi") {
         setExpenseWallet("investasi");
         setIsWalletManual(true);
@@ -132,7 +133,7 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
           month,
           amount: parsedAmount,
           category: expenseCategory,
-          walletId: expenseWallet,
+          walletId: isWalletManual ? expenseWallet : undefined,
           title: expenseTitle.trim() || expenseCategory,
           note: note.trim(),
         });
@@ -396,36 +397,16 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
 
           {/* Pilihan Sumber Dompet untuk Pengeluaran */}
           {activeType === "expense" && (
-            <div className="p-3 bg-[#FFF0F0] rounded-2xl border border-[#FFD9D9] space-y-2">
-              <label className="block text-xs font-bold text-slate-800">
-                Potong dari Dompet
-              </label>
-              <div className="grid grid-cols-3 gap-1.5">
-                {(
-                  [
-                    { id: "makan", label: "🍽️ Makan" },
-                    { id: "keseharian", label: "🛍️ Keseharian" },
-                    { id: "investasi", label: "📈 Investasi" },
-                  ] as Array<{ id: WalletId; label: string }>
-                ).map((w) => (
-                  <button
-                    key={w.id}
-                    type="button"
-                    onClick={() => {
-                      setExpenseWallet(w.id);
-                      setIsWalletManual(true);
-                    }}
-                    className={`py-2 px-2 rounded-xl text-[11px] font-bold transition-all cursor-pointer ${
-                      expenseWallet === w.id
-                        ? "bg-[#8B0000] text-white shadow-xs"
-                        : "bg-white text-slate-700 border border-[#FFD9D9] hover:text-[#8B0000]"
-                    }`}
-                  >
-                    {w.label}
-                  </button>
-                ))}
-              </div>
-            </div>
+            <WalletPicker
+              value={expenseWallet}
+              onChange={(w) => {
+                setExpenseWallet(w);
+                setIsWalletManual(true);
+              }}
+              helperText={
+                isWalletManual ? "Dipilih manual" : "Otomatis dari judul"
+              }
+            />
           )}
 
           {/* Pilihan Sumber Dana untuk Tabungan & Investasi */}

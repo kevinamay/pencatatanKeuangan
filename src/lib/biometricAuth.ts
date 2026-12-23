@@ -294,8 +294,7 @@ export class BiometricAuthService {
    * Mendaftarkan sidik jari / biometrik perangkat untuk login
    */
   public static async register(
-    accountEmail?: string,
-    customLabel?: string
+    accountEmail?: string
   ): Promise<BiometricActionResult> {
     const availability = await this.getAvailability();
     if (!availability.supported || !availability.platformAvailable) {
@@ -367,7 +366,7 @@ export class BiometricAuthService {
         id: bufferToBase64Url(credential.rawId),
         publicKeySpki,
         alg,
-        label: customLabel?.trim() || detectDeviceLabel(),
+        label: detectDeviceLabel(),
         rpId,
         createdAt: Date.now(),
       };
@@ -557,6 +556,10 @@ export class BiometricAuthService {
             };
           }
         }
+      } else {
+        console.warn(
+          "[BiometricAuth] Public key SPKI tidak tersedia dari browser; verifikasi mengandalkan challenge, origin, rpIdHash, dan flag UP/UV."
+        );
       }
 
       return {

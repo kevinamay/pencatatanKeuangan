@@ -15,6 +15,7 @@ import {
   DebtItem,
   WalletAllocationConfig,
   WalletId,
+  AppTab,
 } from "@/types/finance";
 import {
   CatPrototypeSwitcher,
@@ -91,15 +92,7 @@ const QuickAddModal = dynamic(
 );
 
 export default function Home() {
-  const [activeTab, setActiveTab] = useState<
-    | "dashboard"
-    | "transactions"
-    | "savings"
-    | "wallets"
-    | "report"
-    | "planned"
-    | "debts"
-  >("dashboard");
+  const [activeTab, setActiveTab] = useState<AppTab>("dashboard");
   const [selectedMonth, setSelectedMonth] = useState<string>(() => getLocalMonthString());
   const [isQuickAddOpen, setIsQuickAddOpen] = useState(false);
   const [quickAddType, setQuickAddType] = useState<"income" | "expense" | "savings">("income");

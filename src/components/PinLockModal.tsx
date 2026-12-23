@@ -191,12 +191,19 @@ export const PinLockModal: React.FC<PinLockModalProps> = ({
       } else if (document.visibilityState === "visible") {
         if (!PinSecurityService.isSessionUnlocked() && !isChangeModeRef.current) {
           setIsLocked(true);
-          setMode("verify");
           setEnteredPin("");
           setErrorMsg(null);
           setSuccessMsg(null);
           setBiometricHint(null);
 
+          // Hanya paksa ke mode verify jika PIN memang sudah pernah dikonfigurasi
+          if (!PinSecurityService.isPinConfigured()) {
+            setMode("setup");
+            setUnlockMethod("pin");
+            return;
+          }
+
+          setMode("verify");
           const bio = await refreshBiometricState();
           if (bio.avail.platformAvailable && bio.enabled) {
             setUnlockMethod("biometric");
@@ -684,72 +691,82 @@ export const PinLockModal: React.FC<PinLockModalProps> = ({
     biometricEnabled &&
     !!biometricAvailability?.platformAvailable;
 
-  const getTitle = () => {
-    switch (mode) {
-      case "forgot_email":
-        return "Pemulihan PIN via Email";
-      case "forgot_otp":
-        return "Masukkan Kode Email";
-      case "setup_email":
-        return "Daftarkan Email Pemulihan";
-      case "setup_biometric":
-        return "Aktifkan Sidik Jari";
-      case "change_email":
-        return "Pengaturan Email Pemulihan";
-      case "manage_biometric":
-        return "Masuk dengan Sidik Jari";
-      case "setup":
-        return isConfigured ? "Buat PIN Keamanan Baru" : "Daftarkan PIN Keamanan";
-      case "confirm":
-        return "Konfirmasi Ulang PIN Anda";
-      case "change_old":
-        return "Masukkan PIN Lama Anda";
-      case "change_new":
-        return "Masukkan 6-Digit PIN Baru";
-      case "verify":
-      default:
-        return isBiometricDefaultVerify
-          ? "Buka Kunci Sidik Jari"
-          : "Masukkan PIN Keamanan";
-    }
+  const MODE_META: Record<
+    typeof mode,
+    { title: string; subtitle: string; badge: "mail" | "fingerprint" | "lock" }
+  > = {
+    forgot_email: {
+      title: "Pemulihan PIN via Email",
+      subtitle:
+        "Ketik email pemulihan terdaftar untuk menerima kode verifikasi reset PIN.",
+      badge: "mail",
+    },
+    forgot_otp: {
+      title: "Masukkan Kode Email",
+      subtitle: `Kode verifikasi 6 digit telah dikirim ke ${recoveryEmail}.`,
+      badge: "lock",
+    },
+    setup_email: {
+      title: "Daftarkan Email Pemulihan",
+      subtitle: "Masukkan email Anda untuk memulihkan PIN jika suatu saat lupa.",
+      badge: "mail",
+    },
+    setup_biometric: {
+      title: "Aktifkan Sidik Jari",
+      subtitle:
+        "Jadikan sidik jari sebagai cara masuk utama otomatis setiap kali membuka aplikasi.",
+      badge: "fingerprint",
+    },
+    change_email: {
+      title: "Pengaturan Email Pemulihan",
+      subtitle:
+        "Kelola email pemulihan untuk menerima kode reset jika Anda lupa PIN.",
+      badge: "mail",
+    },
+    manage_biometric: {
+      title: "Masuk dengan Sidik Jari",
+      subtitle:
+        "Sidik jari menjadi cara masuk utama otomatis, dan PIN 6-digit tetap tersedia kapan saja.",
+      badge: "fingerprint",
+    },
+    setup: {
+      title: isConfigured ? "Buat PIN Keamanan Baru" : "Daftarkan PIN Keamanan",
+      subtitle: isConfigured
+        ? "Tentukan 6 digit PIN baru untuk mengamankan data Anda."
+        : "Selamat datang! Buat 6 digit PIN untuk mengamankan catatan keuangan Anda.",
+      badge: "lock",
+    },
+    confirm: {
+      title: "Konfirmasi Ulang PIN Anda",
+      subtitle: "Ketik kembali 6 digit angka yang baru saja Anda buat.",
+      badge: "lock",
+    },
+    change_old: {
+      title: "Masukkan PIN Lama Anda",
+      subtitle: "Verifikasi identitas Anda dengan PIN saat ini.",
+      badge: "lock",
+    },
+    change_new: {
+      title: "Masukkan 6-Digit PIN Baru",
+      subtitle: "Tentukan 6 digit nomor PIN baru yang mudah Anda ingat.",
+      badge: "lock",
+    },
+    verify: {
+      title: isBiometricDefaultVerify
+        ? "Buka Kunci Sidik Jari"
+        : "Masukkan PIN Keamanan",
+      subtitle: isBiometricDefaultVerify
+        ? isBiometricLoading
+          ? "Tempelkan jari Anda pada sensor sidik jari untuk langsung masuk."
+          : "Sentuh ikon sidik jari di bawah untuk memindai, atau pilih masuk dengan PIN."
+        : biometricEnabled && biometricAvailability?.platformAvailable
+        ? "Ketik 6 digit PIN atau beralih ke sidik jari untuk membuka kunci."
+        : "Ketik 6 digit PIN yang sudah Anda daftarkan untuk masuk.",
+      badge: isBiometricDefaultVerify ? "fingerprint" : "lock",
+    },
   };
 
-  const getSubtitle = () => {
-    switch (mode) {
-      case "forgot_email":
-        return "Ketik email pemulihan terdaftar untuk menerima kode verifikasi reset PIN.";
-      case "forgot_otp":
-        return `Kode verifikasi 6 digit telah dikirim ke ${recoveryEmail}.`;
-      case "setup_email":
-        return "Masukkan email Anda untuk memulihkan PIN jika suatu saat lupa.";
-      case "setup_biometric":
-        return "Jadikan sidik jari sebagai cara masuk utama otomatis setiap kali membuka aplikasi.";
-      case "change_email":
-        return "Kelola email pemulihan untuk menerima kode reset jika Anda lupa PIN.";
-      case "manage_biometric":
-        return "Sidik jari menjadi cara masuk utama otomatis, dan PIN 6-digit tetap tersedia kapan saja.";
-      case "setup":
-        return isConfigured
-          ? "Tentukan 6 digit PIN baru untuk mengamankan data Anda."
-          : "Selamat datang! Buat 6 digit PIN untuk mengamankan catatan keuangan Anda.";
-      case "confirm":
-        return "Ketik kembali 6 digit angka yang baru saja Anda buat.";
-      case "change_old":
-        return "Verifikasi identitas Anda dengan PIN saat ini.";
-      case "change_new":
-        return "Tentukan 6 digit nomor PIN baru yang mudah Anda ingat.";
-      case "verify":
-      default:
-        if (isBiometricDefaultVerify) {
-          return isBiometricLoading
-            ? "Tempelkan jari Anda pada sensor sidik jari untuk langsung masuk."
-            : "Sentuh ikon sidik jari di bawah untuk memindai, atau pilih masuk dengan PIN.";
-        }
-        return biometricEnabled && biometricAvailability?.platformAvailable
-          ? "Ketik 6 digit PIN atau beralih ke sidik jari untuk membuka kunci."
-          : "Ketik 6 digit PIN yang sudah Anda daftarkan untuk masuk.";
-    }
-  };
+  const activeModeMeta = MODE_META[mode];
 
   return (
     <div className="fixed inset-0 z-100 bg-[#FAF7F2]/95 backdrop-blur-md flex flex-col items-center justify-center p-4 overflow-y-auto select-none animate-fade-in text-stone-900">
@@ -833,11 +850,9 @@ export const PinLockModal: React.FC<PinLockModalProps> = ({
         <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-3xl bg-white border border-[#E8E2D8] p-2 shadow-md flex items-center justify-center relative">
           <CatAnimation variant="maneki" className="w-full h-full" />
           <div className="absolute -bottom-1 -right-1 w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-[#854D0E] text-white flex items-center justify-center shadow-xs border-2 border-white">
-            {mode === "forgot_email" || mode === "setup_email" || mode === "change_email" ? (
+            {activeModeMeta.badge === "mail" ? (
               <Mail className="w-3.5 h-3.5" />
-            ) : mode === "setup_biometric" ||
-              mode === "manage_biometric" ||
-              isBiometricDefaultVerify ? (
+            ) : activeModeMeta.badge === "fingerprint" ? (
               <Fingerprint className="w-3.5 h-3.5" />
             ) : (
               <Lock className="w-3.5 h-3.5" />
@@ -848,10 +863,10 @@ export const PinLockModal: React.FC<PinLockModalProps> = ({
         {/* Teks Judul */}
         <div className="space-y-1">
           <h2 className="text-lg sm:text-xl font-black text-stone-900 tracking-tight leading-tight">
-            {getTitle()}
+            {activeModeMeta.title}
           </h2>
           <p className="text-xs text-stone-500 max-w-xs leading-relaxed">
-            {getSubtitle()}
+            {activeModeMeta.subtitle}
           </p>
         </div>
 

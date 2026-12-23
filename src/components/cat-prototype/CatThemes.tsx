@@ -30,6 +30,7 @@ import {
   PlannedItem,
   FinancialGoal,
   DebtItem,
+  AppTab,
   isSavingsMatchingMMProduct,
 } from "@/types/finance";
 import {
@@ -63,16 +64,7 @@ export interface CatVariantProps {
   isBalanceHidden?: boolean;
   onToggleHideBalance?: () => void;
   onOpenQuickAdd: (type?: "income" | "expense" | "savings") => void;
-  onNavigateToTab?: (
-    tab:
-      | "dashboard"
-      | "transactions"
-      | "savings"
-      | "wallets"
-      | "report"
-      | "planned"
-      | "debts"
-  ) => void;
+  onNavigateToTab?: (tab: AppTab) => void;
   onOpenAddPlanned?: () => void;
 }
 

@@ -17,26 +17,11 @@ import {
   Wallet,
 } from "lucide-react";
 import { getMonthOptions } from "@/lib/storage";
+import { AppTab } from "@/types/finance";
 
 interface NavbarProps {
-  activeTab:
-    | "dashboard"
-    | "transactions"
-    | "savings"
-    | "wallets"
-    | "report"
-    | "planned"
-    | "debts";
-  setActiveTab: (
-    tab:
-      | "dashboard"
-      | "transactions"
-      | "savings"
-      | "wallets"
-      | "report"
-      | "planned"
-      | "debts"
-  ) => void;
+  activeTab: AppTab;
+  setActiveTab: (tab: AppTab) => void;
   selectedMonth: string;
   setSelectedMonth: (month: string) => void;
   isFirebaseConnected: boolean;

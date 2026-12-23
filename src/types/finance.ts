@@ -38,6 +38,15 @@ export interface IncomeItem {
   createdAt: number;
 }
 
+export type AppTab =
+  | "dashboard"
+  | "transactions"
+  | "savings"
+  | "wallets"
+  | "report"
+  | "planned"
+  | "debts";
+
 export type WalletId = "makan" | "keseharian" | "investasi";
 
 export type WalletAllocationMode = "percentage" | "fixed";
@@ -85,7 +94,7 @@ export function isFoodExpenseText(title?: string, note?: string): boolean {
 
 /**
  * Menentukan dompet asal dari suatu pengeluaran:
- * 1. Jika walletId sudah dipilih secara eksplisit, ikuti pilihan tersebut.
+ * 1. Jika walletId sudah dipilih secara eksplisit oleh pengguna, ikuti pilihan tersebut.
  * 2. Jika judul atau catatan mengandung kata "makan", masukkan ke Dompet Makan.
  * 3. Selain itu, seluruh pengeluaran masuk ke Dompet Keseharian & Keinginan.
  */
@@ -93,7 +102,6 @@ export function resolveExpenseWalletId(expense: {
   walletId?: WalletId;
   title?: string;
   note?: string;
-  category?: ExpenseCategory | string;
 }): WalletId {
   if (
     expense.walletId === "makan" ||
