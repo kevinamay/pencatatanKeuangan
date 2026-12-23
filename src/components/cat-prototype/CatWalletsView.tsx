@@ -18,6 +18,8 @@ import {
   Calendar,
   PiggyBank,
   RotateCcw,
+  Check,
+  X,
 } from "lucide-react";
 import {
   IncomeItem,
@@ -167,9 +169,14 @@ export const CatWalletsView: React.FC<CatWalletsViewProps> = ({
     keseharian: activeConfig.fixedAmounts.keseharian.toLocaleString("id-ID"),
     investasi: activeConfig.fixedAmounts.investasi.toLocaleString("id-ID"),
   });
-  const [saveAsDefault, setSaveAsDefault] = useState(true);
+  const [saveAsDefault, setSaveAsDefault] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState<string | null>(null);
+
+  // Inline edit batas maksimal langsung per dompet (berlaku khusus bulan terpilih)
+  const [editingLimitWallet, setEditingLimitWallet] = useState<WalletId | null>(null);
+  const [inlineLimitValue, setInlineLimitValue] = useState<string>("");
+  const [isSavingInlineLimit, setIsSavingInlineLimit] = useState<boolean>(false);
 
   // Expand rincian per dompet & edit transaksi
   const [expandedWallets, setExpandedWallets] = useState<Record<WalletId, boolean>>({
@@ -178,28 +185,6 @@ export const CatWalletsView: React.FC<CatWalletsViewProps> = ({
     investasi: false,
   });
   const [editingTx, setEditingTx] = useState<EditableTransaction | null>(null);
-
-  // Sinkronkan form editor setiap kali panel pengaturan dibuka
-  const handleToggleEditor = () => {
-    if (!isEditorOpen) {
-      setEditMode(activeConfig.mode);
-      setEditCustomBudget(
-        activeConfig.customBudget && activeConfig.customBudget > 0
-          ? activeConfig.customBudget.toLocaleString("id-ID")
-          : ""
-      );
-      setEditPct({ ...activeConfig.percentages });
-      setEditFixed({
-        makan: activeConfig.fixedAmounts.makan.toLocaleString("id-ID"),
-        keseharian: activeConfig.fixedAmounts.keseharian.toLocaleString("id-ID"),
-        investasi: activeConfig.fixedAmounts.investasi.toLocaleString("id-ID"),
-      });
-      setSaveSuccess(null);
-      setIsEditorOpen(true);
-    } else {
-      setIsEditorOpen(false);
-    }
-  };
 
   // Data keuangan bulan terpilih
   const monthIncomes = useMemo(
@@ -424,6 +409,67 @@ export const CatWalletsView: React.FC<CatWalletsViewProps> = ({
     return cleaned ? Number(cleaned).toLocaleString("id-ID") : "";
   };
 
+  // Sinkronkan form editor setiap kali panel pengaturan dibuka
+  const handleToggleEditor = () => {
+    if (!isEditorOpen) {
+      setEditMode(activeConfig.mode);
+      setEditCustomBudget(
+        activeConfig.customBudget && activeConfig.customBudget > 0
+          ? activeConfig.customBudget.toLocaleString("id-ID")
+          : ""
+      );
+      setEditPct({ ...activeConfig.percentages });
+      setEditFixed({
+        makan: calculation.allocMakan.toLocaleString("id-ID"),
+        keseharian: calculation.allocKeseharian.toLocaleString("id-ID"),
+        investasi: calculation.allocInvestasi.toLocaleString("id-ID"),
+      });
+      setSaveAsDefault(false);
+      setSaveSuccess(null);
+      setIsEditorOpen(true);
+    } else {
+      setIsEditorOpen(false);
+    }
+  };
+
+  // Mulai edit batas maksimal langsung di kartu dompet (khusus bulan terpilih)
+  const startInlineLimitEdit = (walletId: WalletId, currentLimit: number) => {
+    setEditingLimitWallet(walletId);
+    setInlineLimitValue(currentLimit > 0 ? currentLimit.toLocaleString("id-ID") : "");
+  };
+
+  const cancelInlineLimitEdit = () => {
+    setEditingLimitWallet(null);
+    setInlineLimitValue("");
+  };
+
+  const handleSaveInlineLimit = async (walletId: WalletId) => {
+    const parsedLimit = parseCurrencyInput(inlineLimitValue);
+    setIsSavingInlineLimit(true);
+    try {
+      const nextFixed = {
+        makan: calculation.allocMakan,
+        keseharian: calculation.allocKeseharian,
+        investasi: calculation.allocInvestasi,
+        [walletId]: parsedLimit,
+      };
+      await FinanceStorage.saveWalletConfig(
+        selectedMonth,
+        {
+          mode: "fixed",
+          customBudget: activeConfig.customBudget,
+          percentages: activeConfig.percentages,
+          fixedAmounts: nextFixed,
+        },
+        false
+      );
+      setEditingLimitWallet(null);
+      setInlineLimitValue("");
+    } finally {
+      setIsSavingInlineLimit(false);
+    }
+  };
+
   // Status progress bar pengeluaran
   const getExpenseProgressColor = (pct: number) => {
     if (pct > 100) return "bg-rose-600";
@@ -543,7 +589,7 @@ export const CatWalletsView: React.FC<CatWalletsViewProps> = ({
               }}
             >
               <SlidersHorizontal className="w-3.5 h-3.5" />
-              <span>{isEditorOpen ? "Tutup Pengaturan" : "Atur Pembagian"}</span>
+              <span>{isEditorOpen ? "Tutup Pengaturan" : "Atur Batas & Porsi"}</span>
             </button>
           </div>
         </div>
@@ -746,8 +792,26 @@ export const CatWalletsView: React.FC<CatWalletsViewProps> = ({
               </p>
             </div>
 
-            {/* Switch Mode Persentase vs Nominal */}
+            {/* Switch Mode Batas Maksimal vs Persentase */}
             <div className="flex items-center p-1 rounded-2xl bg-stone-100 border border-[#E8E2D8] self-start">
+              <button
+                type="button"
+                onClick={() => {
+                  setEditMode("fixed");
+                  setEditFixed({
+                    makan: calculation.allocMakan.toLocaleString("id-ID"),
+                    keseharian: calculation.allocKeseharian.toLocaleString("id-ID"),
+                    investasi: calculation.allocInvestasi.toLocaleString("id-ID"),
+                  });
+                }}
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
+                  editMode === "fixed"
+                    ? "bg-white text-stone-900 shadow-2xs border border-[#E8E2D8]"
+                    : "text-stone-500 hover:text-stone-800"
+                }`}
+              >
+                Batas Maksimal (Rp)
+              </button>
               <button
                 type="button"
                 onClick={() => setEditMode("percentage")}
@@ -758,17 +822,6 @@ export const CatWalletsView: React.FC<CatWalletsViewProps> = ({
                 }`}
               >
                 Persentase (%)
-              </button>
-              <button
-                type="button"
-                onClick={() => setEditMode("fixed")}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
-                  editMode === "fixed"
-                    ? "bg-white text-stone-900 shadow-2xs border border-[#E8E2D8]"
-                    : "text-stone-500 hover:text-stone-800"
-                }`}
-              >
-                Nominal Langsung (Rp)
               </button>
             </div>
           </div>
@@ -997,7 +1050,7 @@ export const CatWalletsView: React.FC<CatWalletsViewProps> = ({
                 <div className="p-3.5 rounded-2xl border border-amber-200/80 bg-amber-50/40 space-y-2">
                   <label className="text-xs font-black text-amber-900 flex items-center gap-1.5">
                     <Utensils className="w-3.5 h-3.5 text-amber-700" />
-                    1. Jatah Dompet Makan
+                    1. Batas Maksimal Makan
                   </label>
                   <div className="relative">
                     <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-black text-amber-800">
@@ -1023,7 +1076,7 @@ export const CatWalletsView: React.FC<CatWalletsViewProps> = ({
                 <div className="p-3.5 rounded-2xl border border-indigo-200/80 bg-indigo-50/40 space-y-2">
                   <label className="text-xs font-black text-indigo-900 flex items-center gap-1.5">
                     <ShoppingBag className="w-3.5 h-3.5 text-indigo-700" />
-                    2. Jatah Keseharian / Keinginan
+                    2. Batas Maksimal Keseharian
                   </label>
                   <div className="relative">
                     <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-black text-indigo-800">
@@ -1049,7 +1102,7 @@ export const CatWalletsView: React.FC<CatWalletsViewProps> = ({
                 <div className="p-3.5 rounded-2xl border border-emerald-200/80 bg-emerald-50/40 space-y-2">
                   <label className="text-xs font-black text-emerald-900 flex items-center gap-1.5">
                     <TrendingUp className="w-3.5 h-3.5 text-emerald-700" />
-                    3. Target Dompet Investasi
+                    3. Batas / Target Investasi
                   </label>
                   <div className="relative">
                     <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-black text-emerald-800">
@@ -1158,10 +1211,9 @@ export const CatWalletsView: React.FC<CatWalletsViewProps> = ({
               <strong>&quot;makan&quot;</strong> (atau dipilih langsung ke Dompet Makan).
             </p>
 
-            {/* Saldo Sisa Utama */}
-            <div className="p-3.5 rounded-2xl bg-amber-50/50 border border-amber-200/70 space-y-2">
-              <div className="flex items-center justify-between text-[11px] font-bold text-stone-500">
-                <span>Sisa Dompet Makan</span>
+            {/* Saldo Sisa & Batas Maksimal Utama */}
+            <div className="p-3.5 rounded-2xl bg-amber-50/50 border border-amber-200/70 space-y-3">
+              <div className="flex items-center justify-between gap-2">
                 <span
                   className={`px-2 py-0.5 rounded-full text-[10px] font-black ${
                     calculation.remMakan < 0
@@ -1177,17 +1229,97 @@ export const CatWalletsView: React.FC<CatWalletsViewProps> = ({
                     ? "Hampir Habis"
                     : "Aman"}
                 </span>
+
+                {editingLimitWallet !== "makan" && (
+                  <button
+                    type="button"
+                    onClick={() => startInlineLimitEdit("makan", calculation.allocMakan)}
+                    className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white hover:bg-amber-100/70 border border-amber-200 text-[10px] font-bold text-amber-900 transition cursor-pointer"
+                    title={`Ubah batas maksimal Dompet Makan untuk ${formatMonthLabel(selectedMonth)}`}
+                  >
+                    <Pencil className="w-3 h-3" />
+                    <span>Atur Batas</span>
+                  </button>
+                )}
               </div>
-              <p
-                className={`text-2xl font-black font-mono tracking-tight ${
-                  calculation.remMakan < 0 ? "text-rose-600" : "text-amber-900"
-                }`}
-              >
-                {mask(calculation.remMakan)}
-              </p>
+
+              {/* 2 Kolom: Sisa Dompet & Batas Maksimal */}
+              <div className="grid grid-cols-2 gap-2.5 items-end">
+                <div className="min-w-0">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-stone-500 block">
+                    Sisa Dompet
+                  </span>
+                  <p
+                    className={`text-lg sm:text-xl font-black font-mono tracking-tight mt-0.5 truncate ${
+                      calculation.remMakan < 0 ? "text-rose-600" : "text-amber-900"
+                    }`}
+                  >
+                    {mask(calculation.remMakan)}
+                  </p>
+                </div>
+
+                <div className="min-w-0 text-right border-l border-amber-200/70 pl-2.5">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-amber-800/80 block">
+                    Batas Maksimal
+                  </span>
+                  <p className="text-base sm:text-lg font-black font-mono tracking-tight text-stone-800 mt-0.5 truncate">
+                    {mask(calculation.allocMakan)}
+                  </p>
+                </div>
+              </div>
+
+              {/* Form Input Cepat Batas Maksimal (Inline) */}
+              {editingLimitWallet === "makan" && (
+                <div className="p-2.5 rounded-xl bg-white border border-amber-300 shadow-2xs space-y-2">
+                  <label className="text-[10px] font-bold text-amber-900 block">
+                    Batas Maksimal Makan ({formatMonthLabel(selectedMonth)}):
+                  </label>
+                  <div className="flex items-center gap-1.5">
+                    <div className="relative flex-1">
+                      <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-black text-amber-800">
+                        Rp
+                      </span>
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        autoFocus
+                        value={inlineLimitValue}
+                        onChange={(e) => setInlineLimitValue(formatInputRupiah(e.target.value))}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            e.preventDefault();
+                            handleSaveInlineLimit("makan");
+                          } else if (e.key === "Escape") {
+                            cancelInlineLimitEdit();
+                          }
+                        }}
+                        placeholder="0"
+                        className="w-full pl-8 pr-2.5 py-1.5 rounded-lg bg-amber-50/40 border border-amber-200 text-xs font-black text-stone-900 outline-none focus:border-amber-600"
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      disabled={isSavingInlineLimit}
+                      onClick={() => handleSaveInlineLimit("makan")}
+                      className="p-1.5 rounded-lg bg-amber-700 hover:bg-amber-800 text-white cursor-pointer disabled:opacity-50"
+                      title="Simpan Batas"
+                    >
+                      <Check className="w-4 h-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={cancelInlineLimitEdit}
+                      className="p-1.5 rounded-lg bg-stone-100 hover:bg-stone-200 text-stone-600 cursor-pointer"
+                      title="Batal"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+              )}
 
               {/* Progress Bar */}
-              <div className="space-y-1 pt-1">
+              <div className="space-y-1">
                 <div className="w-full h-2 rounded-full bg-white border border-amber-200/60 overflow-hidden">
                   <div
                     className={`h-full rounded-full transition-all duration-500 ${getExpenseProgressColor(
@@ -1198,7 +1330,7 @@ export const CatWalletsView: React.FC<CatWalletsViewProps> = ({
                 </div>
                 <div className="flex items-center justify-between text-[11px] font-semibold text-stone-500">
                   <span>Terpakai: {mask(calculation.spentMakan)}</span>
-                  <span>Jatah: {mask(calculation.allocMakan)}</span>
+                  <span>{makanUsagePct}% dari batas</span>
                 </div>
               </div>
             </div>
@@ -1344,10 +1476,9 @@ export const CatWalletsView: React.FC<CatWalletsViewProps> = ({
               <strong>&quot;makan&quot;</strong> (belanja, baju, transport, tagihan, keinginan, dll).
             </p>
 
-            {/* Saldo Sisa Utama */}
-            <div className="p-3.5 rounded-2xl bg-indigo-50/50 border border-indigo-200/70 space-y-2">
-              <div className="flex items-center justify-between text-[11px] font-bold text-stone-500">
-                <span>Sisa Dompet Keseharian</span>
+            {/* Saldo Sisa & Batas Maksimal Utama */}
+            <div className="p-3.5 rounded-2xl bg-indigo-50/50 border border-indigo-200/70 space-y-3">
+              <div className="flex items-center justify-between gap-2">
                 <span
                   className={`px-2 py-0.5 rounded-full text-[10px] font-black ${
                     calculation.remKeseharian < 0
@@ -1363,17 +1494,99 @@ export const CatWalletsView: React.FC<CatWalletsViewProps> = ({
                     ? "Hampir Habis"
                     : "Aman"}
                 </span>
+
+                {editingLimitWallet !== "keseharian" && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      startInlineLimitEdit("keseharian", calculation.allocKeseharian)
+                    }
+                    className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white hover:bg-indigo-100/70 border border-indigo-200 text-[10px] font-bold text-indigo-900 transition cursor-pointer"
+                    title={`Ubah batas maksimal Dompet Keseharian untuk ${formatMonthLabel(selectedMonth)}`}
+                  >
+                    <Pencil className="w-3 h-3" />
+                    <span>Atur Batas</span>
+                  </button>
+                )}
               </div>
-              <p
-                className={`text-2xl font-black font-mono tracking-tight ${
-                  calculation.remKeseharian < 0 ? "text-rose-600" : "text-indigo-950"
-                }`}
-              >
-                {mask(calculation.remKeseharian)}
-              </p>
+
+              {/* 2 Kolom: Sisa Dompet & Batas Maksimal */}
+              <div className="grid grid-cols-2 gap-2.5 items-end">
+                <div className="min-w-0">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-stone-500 block">
+                    Sisa Dompet
+                  </span>
+                  <p
+                    className={`text-lg sm:text-xl font-black font-mono tracking-tight mt-0.5 truncate ${
+                      calculation.remKeseharian < 0 ? "text-rose-600" : "text-indigo-950"
+                    }`}
+                  >
+                    {mask(calculation.remKeseharian)}
+                  </p>
+                </div>
+
+                <div className="min-w-0 text-right border-l border-indigo-200/70 pl-2.5">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-800/80 block">
+                    Batas Maksimal
+                  </span>
+                  <p className="text-base sm:text-lg font-black font-mono tracking-tight text-stone-800 mt-0.5 truncate">
+                    {mask(calculation.allocKeseharian)}
+                  </p>
+                </div>
+              </div>
+
+              {/* Form Input Cepat Batas Maksimal (Inline) */}
+              {editingLimitWallet === "keseharian" && (
+                <div className="p-2.5 rounded-xl bg-white border border-indigo-300 shadow-2xs space-y-2">
+                  <label className="text-[10px] font-bold text-indigo-900 block">
+                    Batas Maksimal Keseharian ({formatMonthLabel(selectedMonth)}):
+                  </label>
+                  <div className="flex items-center gap-1.5">
+                    <div className="relative flex-1">
+                      <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-black text-indigo-800">
+                        Rp
+                      </span>
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        autoFocus
+                        value={inlineLimitValue}
+                        onChange={(e) => setInlineLimitValue(formatInputRupiah(e.target.value))}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            e.preventDefault();
+                            handleSaveInlineLimit("keseharian");
+                          } else if (e.key === "Escape") {
+                            cancelInlineLimitEdit();
+                          }
+                        }}
+                        placeholder="0"
+                        className="w-full pl-8 pr-2.5 py-1.5 rounded-lg bg-indigo-50/40 border border-indigo-200 text-xs font-black text-stone-900 outline-none focus:border-indigo-600"
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      disabled={isSavingInlineLimit}
+                      onClick={() => handleSaveInlineLimit("keseharian")}
+                      className="p-1.5 rounded-lg bg-indigo-700 hover:bg-indigo-800 text-white cursor-pointer disabled:opacity-50"
+                      title="Simpan Batas"
+                    >
+                      <Check className="w-4 h-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={cancelInlineLimitEdit}
+                      className="p-1.5 rounded-lg bg-stone-100 hover:bg-stone-200 text-stone-600 cursor-pointer"
+                      title="Batal"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+              )}
 
               {/* Progress Bar */}
-              <div className="space-y-1 pt-1">
+              <div className="space-y-1">
                 <div className="w-full h-2 rounded-full bg-white border border-indigo-200/60 overflow-hidden">
                   <div
                     className={`h-full rounded-full transition-all duration-500 ${getExpenseProgressColor(
@@ -1384,7 +1597,7 @@ export const CatWalletsView: React.FC<CatWalletsViewProps> = ({
                 </div>
                 <div className="flex items-center justify-between text-[11px] font-semibold text-stone-500">
                   <span>Terpakai: {mask(calculation.spentKeseharian)}</span>
-                  <span>Jatah: {mask(calculation.allocKeseharian)}</span>
+                  <span>{keseharianUsagePct}% dari batas</span>
                 </div>
               </div>
             </div>
@@ -1527,10 +1740,9 @@ export const CatWalletsView: React.FC<CatWalletsViewProps> = ({
               Dana masa depan: Reksa Dana Pasar Uang, tabungan reguler, dana darurat, dan celengan target.
             </p>
 
-            {/* Pencapaian Target Investasi */}
-            <div className="p-3.5 rounded-2xl bg-emerald-50/50 border border-emerald-200/70 space-y-2">
-              <div className="flex items-center justify-between text-[11px] font-bold text-stone-500">
-                <span>Sudah Diinvestasikan</span>
+            {/* Pencapaian & Batas / Target Investasi */}
+            <div className="p-3.5 rounded-2xl bg-emerald-50/50 border border-emerald-200/70 space-y-3">
+              <div className="flex items-center justify-between gap-2">
                 <span
                   className={`px-2 py-0.5 rounded-full text-[10px] font-black ${
                     investasiProgressPct >= 100
@@ -1544,13 +1756,95 @@ export const CatWalletsView: React.FC<CatWalletsViewProps> = ({
                     ? "Target Tercapai!"
                     : `${investasiProgressPct}% Tercapai`}
                 </span>
+
+                {editingLimitWallet !== "investasi" && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      startInlineLimitEdit("investasi", calculation.allocInvestasi)
+                    }
+                    className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white hover:bg-emerald-100/70 border border-emerald-200 text-[10px] font-bold text-emerald-900 transition cursor-pointer"
+                    title={`Ubah batas/target Dompet Investasi untuk ${formatMonthLabel(selectedMonth)}`}
+                  >
+                    <Pencil className="w-3 h-3" />
+                    <span>Atur Batas</span>
+                  </button>
+                )}
               </div>
-              <p className="text-2xl font-black font-mono tracking-tight text-emerald-800">
-                {mask(calculation.realizedInvestasiSalary)}
-              </p>
+
+              {/* 2 Kolom: Sudah Diinvestasikan & Batas / Target */}
+              <div className="grid grid-cols-2 gap-2.5 items-end">
+                <div className="min-w-0">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-stone-500 block">
+                    Sudah Disetor
+                  </span>
+                  <p className="text-lg sm:text-xl font-black font-mono tracking-tight text-emerald-800 mt-0.5 truncate">
+                    {mask(calculation.realizedInvestasiSalary)}
+                  </p>
+                </div>
+
+                <div className="min-w-0 text-right border-l border-emerald-200/70 pl-2.5">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-800/80 block">
+                    Batas / Target
+                  </span>
+                  <p className="text-base sm:text-lg font-black font-mono tracking-tight text-stone-800 mt-0.5 truncate">
+                    {mask(calculation.allocInvestasi)}
+                  </p>
+                </div>
+              </div>
+
+              {/* Form Input Cepat Batas / Target Investasi (Inline) */}
+              {editingLimitWallet === "investasi" && (
+                <div className="p-2.5 rounded-xl bg-white border border-emerald-300 shadow-2xs space-y-2">
+                  <label className="text-[10px] font-bold text-emerald-900 block">
+                    Batas / Target Investasi ({formatMonthLabel(selectedMonth)}):
+                  </label>
+                  <div className="flex items-center gap-1.5">
+                    <div className="relative flex-1">
+                      <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-black text-emerald-800">
+                        Rp
+                      </span>
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        autoFocus
+                        value={inlineLimitValue}
+                        onChange={(e) => setInlineLimitValue(formatInputRupiah(e.target.value))}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            e.preventDefault();
+                            handleSaveInlineLimit("investasi");
+                          } else if (e.key === "Escape") {
+                            cancelInlineLimitEdit();
+                          }
+                        }}
+                        placeholder="0"
+                        className="w-full pl-8 pr-2.5 py-1.5 rounded-lg bg-emerald-50/40 border border-emerald-200 text-xs font-black text-stone-900 outline-none focus:border-emerald-600"
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      disabled={isSavingInlineLimit}
+                      onClick={() => handleSaveInlineLimit("investasi")}
+                      className="p-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white cursor-pointer disabled:opacity-50"
+                      title="Simpan Batas"
+                    >
+                      <Check className="w-4 h-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={cancelInlineLimitEdit}
+                      className="p-1.5 rounded-lg bg-stone-100 hover:bg-stone-200 text-stone-600 cursor-pointer"
+                      title="Batal"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+              )}
 
               {/* Progress Bar Target Investasi */}
-              <div className="space-y-1 pt-1">
+              <div className="space-y-1">
                 <div className="w-full h-2 rounded-full bg-white border border-emerald-200/60 overflow-hidden">
                   <div
                     className="h-full rounded-full bg-emerald-600 transition-all duration-500"
@@ -1565,7 +1859,7 @@ export const CatWalletsView: React.FC<CatWalletsViewProps> = ({
                       ? `Kurang: ${mask(calculation.remInvestasi)}`
                       : `Surplus: ${mask(Math.abs(calculation.remInvestasi))}`}
                   </span>
-                  <span>Target: {mask(calculation.allocInvestasi)}</span>
+                  <span>{investasiProgressPct}% dari batas</span>
                 </div>
               </div>
             </div>
