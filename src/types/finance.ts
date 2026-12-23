@@ -74,10 +74,24 @@ export const DEFAULT_WALLET_CONFIG: Omit<WalletAllocationConfig, "month" | "upda
 };
 
 /**
- * Menentukan dompet asal dari suatu pengeluaran (eksplisit via walletId atau otomatis dari kategori).
+ * Mengecek apakah judul atau catatan pengeluaran mengandung kata "makan"
+ * (tidak bergantung pada kategori karena kategori bisa keliru saat input cepat).
+ */
+export function isFoodExpenseText(title?: string, note?: string): boolean {
+  const combined = `${title || ""} ${note || ""}`.toLowerCase();
+  return combined.includes("makan");
+}
+
+/**
+ * Menentukan dompet asal dari suatu pengeluaran:
+ * 1. Jika walletId sudah dipilih secara eksplisit, ikuti pilihan tersebut.
+ * 2. Jika judul atau catatan mengandung kata "makan", masukkan ke Dompet Makan.
+ * 3. Selain itu, seluruh pengeluaran masuk ke Dompet Keseharian & Keinginan.
  */
 export function resolveExpenseWalletId(expense: {
   walletId?: WalletId;
+  title?: string;
+  note?: string;
   category?: ExpenseCategory | string;
 }): WalletId {
   if (
@@ -87,10 +101,7 @@ export function resolveExpenseWalletId(expense: {
   ) {
     return expense.walletId;
   }
-  if (
-    expense.category === "Makan & Minuman" ||
-    expense.category === "Belanja Bulanan"
-  ) {
+  if (isFoodExpenseText(expense.title, expense.note)) {
     return "makan";
   }
   return "keseharian";

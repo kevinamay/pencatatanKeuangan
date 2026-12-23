@@ -1154,7 +1154,8 @@ export const CatWalletsView: React.FC<CatWalletsViewProps> = ({
             </div>
 
             <p className="text-xs text-stone-500 leading-relaxed">
-              Khusus makan harian, minum, kopi, cemilan, dan bahan masakan / belanja bulanan dapur.
+              Otomatis menangkap pengeluaran yang judul atau catatannya mengandung kata{" "}
+              <strong>&quot;makan&quot;</strong> (atau dipilih langsung ke Dompet Makan).
             </p>
 
             {/* Saldo Sisa Utama */}
@@ -1339,7 +1340,8 @@ export const CatWalletsView: React.FC<CatWalletsViewProps> = ({
             </div>
 
             <p className="text-xs text-stone-500 leading-relaxed">
-              Untuk transport, tagihan, utilitas, hiburan, gaya hidup, belanja keinginan & kebutuhan rutin lainnya.
+              Otomatis menampung seluruh total pengeluaran selain yang bertuliskan{" "}
+              <strong>&quot;makan&quot;</strong> (belanja, baju, transport, tagihan, keinginan, dll).
             </p>
 
             {/* Saldo Sisa Utama */}

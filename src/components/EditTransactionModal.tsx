@@ -82,7 +82,12 @@ export const EditTransactionModal: React.FC<EditTransactionModalProps> = ({
         const cat = (transaction.category as ExpenseCategory) || "Makan & Minuman";
         setExpenseCategory(cat);
         setExpenseWallet(
-          resolveExpenseWalletId({ walletId: transaction.walletId, category: cat })
+          resolveExpenseWalletId({
+            walletId: transaction.walletId,
+            title: transaction.title,
+            note: transaction.note,
+            category: cat,
+          })
         );
       } else if (transaction.txType === "income") {
         setIncomeSource(transaction.source || "");

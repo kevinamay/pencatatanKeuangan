@@ -15,7 +15,7 @@ import {
   SavingsTargetType,
   SavingsFundingSource,
   WalletId,
-  resolveExpenseWalletId,
+  isFoodExpenseText,
 } from "@/types/finance";
 import {
   FinanceStorage,
@@ -57,7 +57,8 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
   const [expenseCategory, setExpenseCategory] = useState<ExpenseCategory>(
     "Makan & Minuman"
   );
-  const [expenseWallet, setExpenseWallet] = useState<WalletId>("makan");
+  const [expenseWallet, setExpenseWallet] = useState<WalletId>("keseharian");
+  const [isWalletManual, setIsWalletManual] = useState<boolean>(false);
 
   React.useEffect(() => {
     if (isOpen) {
@@ -65,11 +66,17 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
       if (initialWalletId === "makan") {
         setExpenseCategory("Makan & Minuman");
         setExpenseWallet("makan");
+        setIsWalletManual(true);
       } else if (initialWalletId === "keseharian") {
         setExpenseCategory("Hiburan & Gaya Hidup");
         setExpenseWallet("keseharian");
+        setIsWalletManual(true);
       } else if (initialWalletId === "investasi") {
         setExpenseWallet("investasi");
+        setIsWalletManual(true);
+      } else {
+        setExpenseWallet("keseharian");
+        setIsWalletManual(false);
       }
     }
   }, [isOpen, initialType, initialWalletId]);
@@ -261,7 +268,15 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
                 required
                 placeholder="Contoh: Makan Siang, Beli Baju, Servis Motor"
                 value={expenseTitle}
-                onChange={(e) => setExpenseTitle(e.target.value)}
+                onChange={(e) => {
+                  const nextTitle = e.target.value;
+                  setExpenseTitle(nextTitle);
+                  if (!isWalletManual) {
+                    setExpenseWallet(
+                      isFoodExpenseText(nextTitle, note) ? "makan" : "keseharian"
+                    );
+                  }
+                }}
                 className="w-full px-4 py-3 bg-[#FFF9F9] border border-[#FFD9D9] rounded-2xl text-sm sm:text-base font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#8B0000]/40 focus:bg-white placeholder:text-slate-400 placeholder:font-normal transition-all"
               />
             </div>
@@ -339,9 +354,7 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
                 <select
                   value={expenseCategory}
                   onChange={(e) => {
-                    const nextCat = e.target.value as ExpenseCategory;
-                    setExpenseCategory(nextCat);
-                    setExpenseWallet(resolveExpenseWalletId({ category: nextCat }));
+                    setExpenseCategory(e.target.value as ExpenseCategory);
                   }}
                   className="w-full px-3.5 py-2.5 bg-[#FFF9F9] border border-[#FFD9D9] rounded-xl text-sm font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#8B0000]/40 focus:bg-white"
                 >
@@ -398,7 +411,10 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
                   <button
                     key={w.id}
                     type="button"
-                    onClick={() => setExpenseWallet(w.id)}
+                    onClick={() => {
+                      setExpenseWallet(w.id);
+                      setIsWalletManual(true);
+                    }}
                     className={`py-2 px-2 rounded-xl text-[11px] font-bold transition-all cursor-pointer ${
                       expenseWallet === w.id
                         ? "bg-[#8B0000] text-white shadow-xs"
@@ -498,7 +514,15 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
               type="text"
               placeholder="Catatan kecil (opsional)"
               value={note}
-              onChange={(e) => setNote(e.target.value)}
+              onChange={(e) => {
+                const nextNote = e.target.value;
+                setNote(nextNote);
+                if (activeType === "expense" && !isWalletManual) {
+                  setExpenseWallet(
+                    isFoodExpenseText(expenseTitle, nextNote) ? "makan" : "keseharian"
+                  );
+                }
+              }}
               className="w-full px-3.5 py-2.5 bg-[#FFF9F9] border border-[#FFD9D9] rounded-xl text-sm font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#8B0000]/40 focus:bg-white"
             />
           </div>

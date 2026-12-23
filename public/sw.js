@@ -1,5 +1,5 @@
 // Tokyo Neko Service Worker (PWA / WebAPK Engine)
-const CACHE_NAME = "tokyo-neko-pwa-v5";
+const CACHE_NAME = "tokyo-neko-pwa-v6";
 const OFFLINE_URL = "/offline.html";
 
 const ASSETS_TO_CACHE = [
