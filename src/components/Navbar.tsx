@@ -4,19 +4,13 @@ import React, { useState } from "react";
 import {
   Calendar,
   PlusCircle,
-  LayoutDashboard,
-  ArrowUpDown,
-  TrendingUp,
-  FileText,
   ChevronDown,
-  Download,
-  ShoppingBag,
   Menu,
   X,
   ChevronRight,
-  Wallet,
 } from "lucide-react";
 import { getMonthOptions } from "@/lib/storage";
+import { APP_NAV_TABS } from "@/lib/navigation";
 import { AppTab } from "@/types/finance";
 
 interface NavbarProps {
@@ -47,50 +41,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   const currentMonthOption =
     MONTH_OPTIONS.find((m) => m.value === selectedMonth) || MONTH_OPTIONS[0];
 
-  const navTabs = [
-    {
-      id: "dashboard" as const,
-      label: "Ringkasan",
-      shortLabel: "Ringkasan",
-      desc: "Dashboard & visualisasi grafik",
-      icon: LayoutDashboard,
-    },
-    {
-      id: "transactions" as const,
-      label: "Transaksi",
-      shortLabel: "Transaksi",
-      desc: "Pemasukan & pengeluaran kas",
-      icon: ArrowUpDown,
-    },
-    {
-      id: "savings" as const,
-      label: "Tabungan & Pasar Uang",
-      shortLabel: "Tabungan",
-      desc: "Celengan impian & pasar uang",
-      icon: TrendingUp,
-    },
-    {
-      id: "wallets" as const,
-      label: "Pembagian Dompet",
-      shortLabel: "Dompet",
-      desc: "Makan, keseharian & investasi",
-      icon: Wallet,
-    },
-    {
-      id: "planned" as const,
-      label: "Rencana & Wishlist",
-      shortLabel: "Rencana",
-      desc: "Wacana belanja & wishlist",
-      icon: ShoppingBag,
-    },
-    {
-      id: "report" as const,
-      label: "Audit Rekonsiliasi",
-      shortLabel: "Audit",
-      desc: "Rekonsiliasi & ekspor laporan",
-      icon: FileText,
-    },
-  ];
+  const navTabs = APP_NAV_TABS;
 
   return (
     <>

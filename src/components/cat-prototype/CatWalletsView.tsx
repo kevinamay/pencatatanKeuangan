@@ -7,11 +7,8 @@ import {
   ShoppingBag,
   TrendingUp,
   SlidersHorizontal,
-  Plus,
   CheckCircle2,
   AlertTriangle,
-  ChevronDown,
-  ChevronUp,
   Pencil,
   ArrowRightLeft,
   Sparkles,
@@ -45,6 +42,7 @@ import {
 } from "@/lib/walletCalculations";
 import { getCatThemeConfig } from "./catThemeConfig";
 import { InteractiveCatMascot } from "./InteractiveCatMascot";
+import { WalletCard } from "./WalletCard";
 import {
   EditTransactionModal,
   EditableTransaction,
@@ -62,117 +60,6 @@ interface CatWalletsViewProps {
   onNavigateToSavings?: () => void;
 }
 
-const ACCENT_STYLES: Record<
-  WalletId,
-  {
-    border: string;
-    label: string;
-    rp: string;
-    inputBg: string;
-    inputBorder: string;
-    inputFocus: string;
-    saveBtn: string;
-  }
-> = {
-  makan: {
-    border: "border-amber-300",
-    label: "text-amber-900",
-    rp: "text-amber-800",
-    inputBg: "bg-amber-50/40",
-    inputBorder: "border-amber-200",
-    inputFocus: "focus:border-amber-600",
-    saveBtn: "bg-amber-700 hover:bg-amber-800",
-  },
-  keseharian: {
-    border: "border-indigo-300",
-    label: "text-indigo-900",
-    rp: "text-indigo-800",
-    inputBg: "bg-indigo-50/40",
-    inputBorder: "border-indigo-200",
-    inputFocus: "focus:border-indigo-600",
-    saveBtn: "bg-indigo-700 hover:bg-indigo-800",
-  },
-  investasi: {
-    border: "border-emerald-300",
-    label: "text-emerald-900",
-    rp: "text-emerald-800",
-    inputBg: "bg-emerald-50/40",
-    inputBorder: "border-emerald-200",
-    inputFocus: "focus:border-emerald-600",
-    saveBtn: "bg-emerald-700 hover:bg-emerald-800",
-  },
-};
-
-interface InlineLimitFormProps {
-  walletId: WalletId;
-  title: string;
-  value: string;
-  isSaving: boolean;
-  onChange: (val: string) => void;
-  onSave: () => void;
-  onCancel: () => void;
-}
-
-const InlineLimitForm: React.FC<InlineLimitFormProps> = ({
-  walletId,
-  title,
-  value,
-  isSaving,
-  onChange,
-  onSave,
-  onCancel,
-}) => {
-  const s = ACCENT_STYLES[walletId];
-  return (
-    <div className={`p-2.5 rounded-xl bg-white border ${s.border} shadow-2xs space-y-2`}>
-      <label className={`text-[10px] font-bold ${s.label} block`}>{title}</label>
-      <div className="flex items-center gap-1.5">
-        <div className="relative flex-1">
-          <span
-            className={`absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-black ${s.rp}`}
-          >
-            Rp
-          </span>
-          <input
-            type="text"
-            inputMode="numeric"
-            autoFocus
-            value={value}
-            onChange={(e) => onChange(formatInputRupiah(e.target.value))}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                e.preventDefault();
-                onSave();
-              } else if (e.key === "Escape") {
-                onCancel();
-              }
-            }}
-            placeholder="0"
-            className={`w-full pl-8 pr-2.5 py-1.5 rounded-lg ${s.inputBg} border ${s.inputBorder} text-xs font-black text-stone-900 outline-none ${s.inputFocus}`}
-          />
-        </div>
-        <button
-          type="button"
-          disabled={isSaving}
-          onClick={onSave}
-          className={`p-1.5 rounded-lg ${s.saveBtn} text-white cursor-pointer disabled:opacity-50`}
-          title="Simpan Batas"
-        >
-          <Check className="w-4 h-4" />
-        </button>
-        <button
-          type="button"
-          onClick={onCancel}
-          className="p-1.5 rounded-lg bg-stone-100 hover:bg-stone-200 text-stone-600 cursor-pointer"
-          title="Batal"
-        >
-          <X className="w-4 h-4" />
-        </button>
-      </div>
-    </div>
-  );
-};
-
 interface DailyCycleBoxProps {
   paydayCycle: PaydayCycleInfo;
   dailyBudget: number;
@@ -180,7 +67,6 @@ interface DailyCycleBoxProps {
   mask: (val: number) => string;
   accentColorClass: string;
   onEditPayday: () => void;
-  extraRightBadge?: React.ReactNode;
 }
 
 const DailyCycleBox: React.FC<DailyCycleBoxProps> = ({
@@ -190,7 +76,6 @@ const DailyCycleBox: React.FC<DailyCycleBoxProps> = ({
   mask,
   accentColorClass,
   onEditPayday,
-  extraRightBadge,
 }) => {
   const isEnded = paydayCycle.status === "ended";
   const headerLabel =
@@ -218,18 +103,15 @@ const DailyCycleBox: React.FC<DailyCycleBoxProps> = ({
           </p>
         </div>
 
-        <div className="flex items-center gap-1.5 shrink-0">
-          {extraRightBadge}
-          <button
-            type="button"
-            onClick={onEditPayday}
-            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white hover:bg-amber-50 border border-[#E8E2D8] text-[10px] font-bold text-stone-600 cursor-pointer transition"
-            title="Ubah tanggal gajian untuk siklus 30 hari ke depan"
-          >
-            <Calendar className={`w-3 h-3 ${accentColorClass}`} />
-            <span>Tgl Gajian</span>
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={onEditPayday}
+          className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white hover:bg-amber-50 border border-[#E8E2D8] text-[10px] font-bold text-stone-600 shrink-0 cursor-pointer transition"
+          title="Ubah tanggal gajian untuk siklus 30 hari ke depan"
+        >
+          <Calendar className={`w-3 h-3 ${accentColorClass}`} />
+          <span>Tgl Gajian</span>
+        </button>
       </div>
 
       <p className="text-[10px] text-stone-500 leading-snug">
@@ -270,7 +152,6 @@ export const CatWalletsView: React.FC<CatWalletsViewProps> = ({
   const mask = (val: number, prefix: string = "") =>
     isBalanceHidden ? "Rp ••••••" : `${prefix}${formatRupiah(val)}`;
 
-  // Gunakan helper terpusat dari FinanceStorage (menghindari duplikasi fallback)
   const activeConfig = useMemo<WalletAllocationConfig>(() => {
     const specific = walletConfigs[selectedMonth];
     if (specific && specific.percentages && specific.fixedAmounts) {
@@ -279,10 +160,7 @@ export const CatWalletsView: React.FC<CatWalletsViewProps> = ({
     return FinanceStorage.getWalletConfigForMonth(selectedMonth);
   }, [walletConfigs, selectedMonth]);
 
-  // Mode filter transaksi: default mengikuti siklus 30 hari sejak tanggal gajian
   const [filterByCycle, setFilterByCycle] = useState<boolean>(true);
-
-  // Editor panel state
   const [isEditorOpen, setIsEditorOpen] = useState(false);
   const [editMode, setEditMode] = useState<WalletAllocationMode>(activeConfig.mode);
   const [editCustomBudget, setEditCustomBudget] = useState<string>("");
@@ -296,17 +174,14 @@ export const CatWalletsView: React.FC<CatWalletsViewProps> = ({
   const [isSaving, setIsSaving] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState<string | null>(null);
 
-  // Inline edit batas maksimal langsung per dompet (berlaku khusus bulan terpilih)
   const [editingLimitWallet, setEditingLimitWallet] = useState<WalletId | null>(null);
   const [inlineLimitValue, setInlineLimitValue] = useState<string>("");
   const [isSavingInlineLimit, setIsSavingInlineLimit] = useState<boolean>(false);
 
-  // Inline edit tanggal gajian untuk siklus 30 hari ke depan
   const [isEditingPayday, setIsEditingPayday] = useState<boolean>(false);
   const [inlinePaydayValue, setInlinePaydayValue] = useState<string>("");
   const [isSavingPayday, setIsSavingPayday] = useState<boolean>(false);
 
-  // Expand rincian per dompet & edit transaksi
   const [expandedWallets, setExpandedWallets] = useState<Record<WalletId, boolean>>({
     makan: false,
     keseharian: false,
@@ -314,7 +189,6 @@ export const CatWalletsView: React.FC<CatWalletsViewProps> = ({
   });
   const [editingTx, setEditingTx] = useState<EditableTransaction | null>(null);
 
-  // Kalkulasi domain terpusat (siklus 30 hari + pengelompokan + jatah harian)
   const calculation = useMemo(
     () =>
       computeWalletSummary({
@@ -339,7 +213,6 @@ export const CatWalletsView: React.FC<CatWalletsViewProps> = ({
 
   const { walletItems, totalIncome } = calculation;
 
-  // Base fixed aman (tidak pernah menolkan 2 dompet lain saat totalIncome === 0)
   const getSafeCurrentLimits = () => ({
     makan:
       activeConfig.mode === "fixed"
@@ -384,7 +257,6 @@ export const CatWalletsView: React.FC<CatWalletsViewProps> = ({
     }
   };
 
-  // Live preview editor
   const editorCustomBudgetNum = parseCurrencyInput(editCustomBudget);
   const editorBasePool = editorCustomBudgetNum > 0 ? editorCustomBudgetNum : totalIncome;
   const editorTotalPct =
@@ -448,10 +320,6 @@ export const CatWalletsView: React.FC<CatWalletsViewProps> = ({
     setIsSavingInlineLimit(true);
     try {
       const safeLimits = getSafeCurrentLimits();
-      const nextFixed = {
-        ...safeLimits,
-        [walletId]: parsedLimit,
-      };
       await FinanceStorage.saveWalletConfig(
         selectedMonth,
         {
@@ -459,7 +327,7 @@ export const CatWalletsView: React.FC<CatWalletsViewProps> = ({
           customBudget: activeConfig.customBudget,
           paydayDate: walletConfigs[selectedMonth]?.paydayDate,
           percentages: activeConfig.percentages,
-          fixedAmounts: nextFixed,
+          fixedAmounts: { ...safeLimits, [walletId]: parsedLimit },
         },
         false
       );
@@ -471,9 +339,7 @@ export const CatWalletsView: React.FC<CatWalletsViewProps> = ({
   };
 
   const startPaydayEdit = () => {
-    setInlinePaydayValue(
-      calculation.paydayCycle.paydayDateStr || getLocalDateString()
-    );
+    setInlinePaydayValue(calculation.paydayCycle.paydayDateStr || getLocalDateString());
     setIsEditingPayday(true);
   };
 
@@ -505,11 +371,15 @@ export const CatWalletsView: React.FC<CatWalletsViewProps> = ({
     setExpandedWallets((prev) => ({ ...prev, [id]: !prev[id] }));
   };
 
-  const getExpenseProgressColor = (pct: number) => {
-    if (pct > 100) return "bg-rose-600";
-    if (pct >= 80) return "bg-amber-500";
-    return "bg-emerald-600";
-  };
+  const getExpenseProgressColor = (pct: number) =>
+    pct > 100 ? "bg-rose-600" : pct >= 80 ? "bg-amber-500" : "bg-emerald-600";
+
+  const getExpenseStatus = (rem: number, pct: number) =>
+    rem < 0
+      ? { label: "Overbudget", badge: "bg-rose-100 text-rose-700" }
+      : pct >= 80
+      ? { label: "Hampir Habis", badge: "bg-amber-100 text-amber-800" }
+      : { label: "Aman", badge: "bg-emerald-100 text-emerald-700" };
 
   const makanUsagePct =
     calculation.allocMakan > 0
@@ -533,6 +403,18 @@ export const CatWalletsView: React.FC<CatWalletsViewProps> = ({
       : calculation.realizedInvestasiSalary > 0
       ? 100
       : 0;
+
+  const makanStatus = getExpenseStatus(calculation.remMakan, makanUsagePct);
+  const keseharianStatus = getExpenseStatus(
+    calculation.remKeseharian,
+    keseharianUsagePct
+  );
+  const investasiStatus =
+    investasiProgressPct >= 100
+      ? { label: "Target Tercapai!", badge: "bg-emerald-100 text-emerald-800" }
+      : investasiProgressPct > 0
+      ? { label: `${investasiProgressPct}% Tercapai`, badge: "bg-amber-100 text-amber-800" }
+      : { label: "0% Tercapai", badge: "bg-stone-100 text-stone-600" };
 
   const barDenom = Math.max(
     1,
@@ -617,15 +499,10 @@ export const CatWalletsView: React.FC<CatWalletsViewProps> = ({
 
   return (
     <div className="space-y-5 sm:space-y-6 animate-fade-in">
-      {/* ============================================================== */}
-      {/* HEADER PEMBAGIAN DOMPET                                        */}
-      {/* ============================================================== */}
+      {/* HEADER PEMBAGIAN DOMPET */}
       <div
         className="rounded-3xl border p-4 sm:p-6 shadow-2xs transition-colors"
-        style={{
-          backgroundColor: theme.cardBg,
-          borderColor: theme.cardBorder,
-        }}
+        style={{ backgroundColor: theme.cardBg, borderColor: theme.cardBorder }}
       >
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-3 sm:gap-4 min-w-0">
@@ -729,7 +606,7 @@ export const CatWalletsView: React.FC<CatWalletsViewProps> = ({
           </div>
         </div>
 
-        {/* Form Global Edit Tanggal Gajian (terbuka saat klik Tgl Gajian di mana pun) */}
+        {/* Form Global Edit Tanggal Gajian */}
         {isEditingPayday && (
           <div className="mt-4 p-3.5 rounded-2xl bg-amber-50/70 border border-amber-200 space-y-2 animate-fade-in">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -817,7 +694,7 @@ export const CatWalletsView: React.FC<CatWalletsViewProps> = ({
           >
             <div className="flex items-center justify-between gap-2">
               <span className="text-[11px] font-bold uppercase tracking-wider text-stone-500">
-                Terpakai & Diinvestasikan
+                Terpakai &amp; Diinvestasikan
               </span>
               <Sparkles className="w-4 h-4 text-amber-600" />
             </div>
@@ -881,28 +758,24 @@ export const CatWalletsView: React.FC<CatWalletsViewProps> = ({
               <div
                 style={{ width: `${barMakanW}%` }}
                 className="bg-amber-600 transition-all duration-500"
-                title={`Dompet Makan: ${mask(calculation.allocMakan)}`}
               />
             )}
             {barKeseharianW > 0 && (
               <div
                 style={{ width: `${barKeseharianW}%` }}
                 className="bg-indigo-600 transition-all duration-500"
-                title={`Dompet Keseharian/Keinginan: ${mask(calculation.allocKeseharian)}`}
               />
             )}
             {barInvestasiW > 0 && (
               <div
                 style={{ width: `${barInvestasiW}%` }}
                 className="bg-emerald-600 transition-all duration-500"
-                title={`Dompet Investasi: ${mask(calculation.allocInvestasi)}`}
               />
             )}
             {barUnallocW > 0 && (
               <div
                 style={{ width: `${barUnallocW}%` }}
                 className="bg-stone-300 transition-all duration-500"
-                title={`Belum teralokasi: ${mask(calculation.unallocated)}`}
               />
             )}
           </div>
@@ -950,17 +823,12 @@ export const CatWalletsView: React.FC<CatWalletsViewProps> = ({
         )}
       </div>
 
-      {/* ============================================================== */}
-      {/* PANEL EDITOR PENGATURAN PEMBAGIAN DOMPET                       */}
-      {/* ============================================================== */}
+      {/* PANEL EDITOR PENGATURAN PEMBAGIAN DOMPET */}
       {isEditorOpen && (
         <form
           onSubmit={handleSaveConfig}
           className="rounded-3xl border p-4 sm:p-6 shadow-sm space-y-5 animate-fade-in"
-          style={{
-            backgroundColor: theme.cardBg,
-            borderColor: theme.cardBorder,
-          }}
+          style={{ backgroundColor: theme.cardBg, borderColor: theme.cardBorder }}
         >
           <div
             className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b pb-4"
@@ -1148,18 +1016,12 @@ export const CatWalletsView: React.FC<CatWalletsViewProps> = ({
                       max={100}
                       value={editPct[item.key]}
                       onChange={(e) =>
-                        setEditPct((p) => ({
-                          ...p,
-                          [item.key]: Number(e.target.value),
-                        }))
+                        setEditPct((p) => ({ ...p, [item.key]: Number(e.target.value) }))
                       }
                       className={`w-full ${item.rangeAccent} cursor-pointer`}
                     />
                     <p className={`text-xs font-mono font-bold ${item.text}`}>
-                      ={" "}
-                      {formatRupiah(
-                        Math.round((editorBasePool * editPct[item.key]) / 100)
-                      )}
+                      = {formatRupiah(Math.round((editorBasePool * editPct[item.key]) / 100))}
                     </p>
                   </div>
                 ))}
@@ -1309,123 +1171,43 @@ export const CatWalletsView: React.FC<CatWalletsViewProps> = ({
         </form>
       )}
 
-      {/* ============================================================== */}
-      {/* 3 KARTU DOMPET UTAMA                                           */}
-      {/* ============================================================== */}
+      {/* 3 KARTU DOMPET UTAMA (MENGGUNAKAN WalletCard REUSABLE) */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-5">
-        {/* ==================== DOMPET 1: MAKAN ==================== */}
-        <div
-          className="rounded-3xl border p-5 flex flex-col justify-between shadow-2xs hover:shadow-sm transition-all"
-          style={{
-            backgroundColor: theme.cardBg,
-            borderColor: calculation.remMakan < 0 ? "#FECDD3" : theme.cardBorder,
-          }}
-        >
-          <div className="space-y-4">
-            <div className="flex items-center gap-3">
-              <div className="w-11 h-11 rounded-2xl bg-amber-50 border border-amber-200/90 text-amber-700 flex items-center justify-center shrink-0">
-                <Utensils className="w-5 h-5" />
-              </div>
-              <div>
-                <span className="text-[10px] font-black uppercase tracking-wider text-amber-700 bg-amber-50 border border-amber-200/80 px-2 py-0.5 rounded-full">
-                  Dompet 1 • {calculation.pctMakan}%
-                </span>
-                <h2
-                  className="text-base sm:text-lg font-black mt-1 leading-tight"
-                  style={{ color: theme.textColor }}
-                >
-                  Dompet Makan
-                </h2>
-              </div>
-            </div>
-
-            <p className="text-xs text-stone-500 leading-relaxed">
+        <WalletCard
+          walletId="makan"
+          badgeText={`Dompet 1 • ${calculation.pctMakan}%`}
+          title="Dompet Makan"
+          description={
+            <>
               Otomatis menangkap pengeluaran yang judul atau catatannya mengandung kata{" "}
               <strong>&quot;makan&quot;</strong> (atau dipilih langsung ke Dompet Makan).
-            </p>
-
-            <div className="p-3.5 rounded-2xl bg-amber-50/50 border border-amber-200/70 space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <span
-                  className={`px-2 py-0.5 rounded-full text-[10px] font-black ${
-                    calculation.remMakan < 0
-                      ? "bg-rose-100 text-rose-700"
-                      : makanUsagePct >= 80
-                      ? "bg-amber-100 text-amber-800"
-                      : "bg-emerald-100 text-emerald-700"
-                  }`}
-                >
-                  {calculation.remMakan < 0
-                    ? "Overbudget"
-                    : makanUsagePct >= 80
-                    ? "Hampir Habis"
-                    : "Aman"}
-                </span>
-
-                {editingLimitWallet !== "makan" && (
-                  <button
-                    type="button"
-                    onClick={() => startInlineLimitEdit("makan", calculation.allocMakan)}
-                    className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white hover:bg-amber-100/70 border border-amber-200 text-[10px] font-bold text-amber-900 transition cursor-pointer"
-                  >
-                    <Pencil className="w-3 h-3" />
-                    <span>Atur Batas</span>
-                  </button>
-                )}
-              </div>
-
-              <div className="grid grid-cols-2 gap-2.5 items-end">
-                <div className="min-w-0">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-stone-500 block">
-                    Sisa Dompet
-                  </span>
-                  <p
-                    className={`text-lg sm:text-xl font-black font-mono tracking-tight mt-0.5 truncate ${
-                      calculation.remMakan < 0 ? "text-rose-600" : "text-amber-900"
-                    }`}
-                  >
-                    {mask(calculation.remMakan)}
-                  </p>
-                </div>
-
-                <div className="min-w-0 text-right border-l border-amber-200/70 pl-2.5">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-amber-800/80 block">
-                    Batas Maksimal
-                  </span>
-                  <p className="text-base sm:text-lg font-black font-mono tracking-tight text-stone-800 mt-0.5 truncate">
-                    {mask(calculation.allocMakan)}
-                  </p>
-                </div>
-              </div>
-
-              {editingLimitWallet === "makan" && (
-                <InlineLimitForm
-                  walletId="makan"
-                  title={`Batas Maksimal Makan (${formatMonthLabel(selectedMonth)}):`}
-                  value={inlineLimitValue}
-                  isSaving={isSavingInlineLimit}
-                  onChange={setInlineLimitValue}
-                  onSave={() => handleSaveInlineLimit("makan")}
-                  onCancel={cancelInlineLimitEdit}
-                />
-              )}
-
-              <div className="space-y-1">
-                <div className="w-full h-2 rounded-full bg-white border border-amber-200/60 overflow-hidden">
-                  <div
-                    className={`h-full rounded-full transition-all duration-500 ${getExpenseProgressColor(
-                      makanUsagePct
-                    )}`}
-                    style={{ width: `${Math.min(100, Math.max(0, makanUsagePct))}%` }}
-                  />
-                </div>
-                <div className="flex items-center justify-between text-[11px] font-semibold text-stone-500">
-                  <span>Terpakai: {mask(calculation.spentMakan)}</span>
-                  <span>{makanUsagePct}% dari batas</span>
-                </div>
-              </div>
-            </div>
-
+            </>
+          }
+          icon={Utensils}
+          cardBg={theme.cardBg}
+          cardBorder={theme.cardBorder}
+          textColor={theme.textColor}
+          isOverbudget={calculation.remMakan < 0}
+          statusLabel={makanStatus.label}
+          statusBadgeClass={makanStatus.badge}
+          primaryLabel="Sisa Dompet"
+          primaryFormatted={mask(calculation.remMakan)}
+          primaryDanger={calculation.remMakan < 0}
+          limitLabel="Batas Maksimal"
+          limitFormatted={mask(calculation.allocMakan)}
+          progressPercent={makanUsagePct}
+          progressBarClass={getExpenseProgressColor(makanUsagePct)}
+          progressLeftText={`Terpakai: ${mask(calculation.spentMakan)}`}
+          progressRightText={`${makanUsagePct}% dari batas`}
+          isEditingLimit={editingLimitWallet === "makan"}
+          inlineLimitTitle={`Batas Maksimal Makan (${formatMonthLabel(selectedMonth)}):`}
+          inlineLimitValue={inlineLimitValue}
+          isSavingInlineLimit={isSavingInlineLimit}
+          onStartEditLimit={() => startInlineLimitEdit("makan", calculation.allocMakan)}
+          onChangeInlineLimit={setInlineLimitValue}
+          onSaveInlineLimit={() => handleSaveInlineLimit("makan")}
+          onCancelInlineLimit={cancelInlineLimitEdit}
+          insightSlot={
             <DailyCycleBox
               paydayCycle={calculation.paydayCycle}
               dailyBudget={calculation.dailyMakanBudget}
@@ -1434,161 +1216,56 @@ export const CatWalletsView: React.FC<CatWalletsViewProps> = ({
               accentColorClass="text-amber-700"
               onEditPayday={startPaydayEdit}
             />
-          </div>
+          }
+          ctaLabel="Catat Pengeluaran Makan"
+          onCtaClick={() => onOpenQuickAddForWallet("makan")}
+          detailsLabel={`Rincian Transaksi (${walletItems.makanExpenses.length})`}
+          isExpanded={expandedWallets.makan}
+          onToggleExpand={() => toggleExpand("makan")}
+          detailsSlot={renderExpenseList(
+            walletItems.makanExpenses,
+            "makan",
+            "Belum ada transaksi makan di periode ini."
+          )}
+        />
 
-          <div
-            className="mt-4 pt-3 border-t space-y-2.5"
-            style={{ borderColor: theme.cardBorder }}
-          >
-            <button
-              type="button"
-              onClick={() => onOpenQuickAddForWallet("makan")}
-              className="w-full py-2.5 px-4 rounded-xl bg-amber-700 hover:bg-amber-800 text-white text-xs font-bold shadow-xs active:scale-95 transition flex items-center justify-center gap-1.5 cursor-pointer"
-            >
-              <Plus className="w-4 h-4" />
-              <span>Catat Pengeluaran Makan</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => toggleExpand("makan")}
-              className="w-full py-2 px-3 rounded-xl bg-[#FAF7F2] hover:bg-stone-100 border border-[#E8E2D8] text-xs font-bold text-stone-600 flex items-center justify-between cursor-pointer transition"
-            >
-              <span>Rincian Transaksi ({walletItems.makanExpenses.length})</span>
-              {expandedWallets.makan ? (
-                <ChevronUp className="w-4 h-4" />
-              ) : (
-                <ChevronDown className="w-4 h-4" />
-              )}
-            </button>
-
-            {expandedWallets.makan && (
-              <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
-                {renderExpenseList(
-                  walletItems.makanExpenses,
-                  "makan",
-                  "Belum ada transaksi makan di periode ini."
-                )}
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* ==================== DOMPET 2: KESEHARIAN / KEINGINAN ==================== */}
-        <div
-          className="rounded-3xl border p-5 flex flex-col justify-between shadow-2xs hover:shadow-sm transition-all"
-          style={{
-            backgroundColor: theme.cardBg,
-            borderColor: calculation.remKeseharian < 0 ? "#FECDD3" : theme.cardBorder,
-          }}
-        >
-          <div className="space-y-4">
-            <div className="flex items-center gap-3">
-              <div className="w-11 h-11 rounded-2xl bg-indigo-50 border border-indigo-200/90 text-indigo-700 flex items-center justify-center shrink-0">
-                <ShoppingBag className="w-5 h-5" />
-              </div>
-              <div>
-                <span className="text-[10px] font-black uppercase tracking-wider text-indigo-700 bg-indigo-50 border border-indigo-200/80 px-2 py-0.5 rounded-full">
-                  Dompet 2 • {calculation.pctKeseharian}%
-                </span>
-                <h2
-                  className="text-base sm:text-lg font-black mt-1 leading-tight"
-                  style={{ color: theme.textColor }}
-                >
-                  Keseharian &amp; Keinginan
-                </h2>
-              </div>
-            </div>
-
-            <p className="text-xs text-stone-500 leading-relaxed">
+        <WalletCard
+          walletId="keseharian"
+          badgeText={`Dompet 2 • ${calculation.pctKeseharian}%`}
+          title="Keseharian & Keinginan"
+          description={
+            <>
               Otomatis menampung seluruh total pengeluaran selain yang bertuliskan{" "}
               <strong>&quot;makan&quot;</strong> (belanja, baju, transport, tagihan, keinginan, dll).
-            </p>
-
-            <div className="p-3.5 rounded-2xl bg-indigo-50/50 border border-indigo-200/70 space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <span
-                  className={`px-2 py-0.5 rounded-full text-[10px] font-black ${
-                    calculation.remKeseharian < 0
-                      ? "bg-rose-100 text-rose-700"
-                      : keseharianUsagePct >= 80
-                      ? "bg-amber-100 text-amber-800"
-                      : "bg-emerald-100 text-emerald-700"
-                  }`}
-                >
-                  {calculation.remKeseharian < 0
-                    ? "Overbudget"
-                    : keseharianUsagePct >= 80
-                    ? "Hampir Habis"
-                    : "Aman"}
-                </span>
-
-                {editingLimitWallet !== "keseharian" && (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      startInlineLimitEdit("keseharian", calculation.allocKeseharian)
-                    }
-                    className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white hover:bg-indigo-100/70 border border-indigo-200 text-[10px] font-bold text-indigo-900 transition cursor-pointer"
-                  >
-                    <Pencil className="w-3 h-3" />
-                    <span>Atur Batas</span>
-                  </button>
-                )}
-              </div>
-
-              <div className="grid grid-cols-2 gap-2.5 items-end">
-                <div className="min-w-0">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-stone-500 block">
-                    Sisa Dompet
-                  </span>
-                  <p
-                    className={`text-lg sm:text-xl font-black font-mono tracking-tight mt-0.5 truncate ${
-                      calculation.remKeseharian < 0 ? "text-rose-600" : "text-indigo-950"
-                    }`}
-                  >
-                    {mask(calculation.remKeseharian)}
-                  </p>
-                </div>
-
-                <div className="min-w-0 text-right border-l border-indigo-200/70 pl-2.5">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-800/80 block">
-                    Batas Maksimal
-                  </span>
-                  <p className="text-base sm:text-lg font-black font-mono tracking-tight text-stone-800 mt-0.5 truncate">
-                    {mask(calculation.allocKeseharian)}
-                  </p>
-                </div>
-              </div>
-
-              {editingLimitWallet === "keseharian" && (
-                <InlineLimitForm
-                  walletId="keseharian"
-                  title={`Batas Maksimal Keseharian (${formatMonthLabel(selectedMonth)}):`}
-                  value={inlineLimitValue}
-                  isSaving={isSavingInlineLimit}
-                  onChange={setInlineLimitValue}
-                  onSave={() => handleSaveInlineLimit("keseharian")}
-                  onCancel={cancelInlineLimitEdit}
-                />
-              )}
-
-              <div className="space-y-1">
-                <div className="w-full h-2 rounded-full bg-white border border-indigo-200/60 overflow-hidden">
-                  <div
-                    className={`h-full rounded-full transition-all duration-500 ${getExpenseProgressColor(
-                      keseharianUsagePct
-                    )}`}
-                    style={{ width: `${Math.min(100, Math.max(0, keseharianUsagePct))}%` }}
-                  />
-                </div>
-                <div className="flex items-center justify-between text-[11px] font-semibold text-stone-500">
-                  <span>Terpakai: {mask(calculation.spentKeseharian)}</span>
-                  <span>{keseharianUsagePct}% dari batas</span>
-                </div>
-              </div>
-            </div>
-
+            </>
+          }
+          icon={ShoppingBag}
+          cardBg={theme.cardBg}
+          cardBorder={theme.cardBorder}
+          textColor={theme.textColor}
+          isOverbudget={calculation.remKeseharian < 0}
+          statusLabel={keseharianStatus.label}
+          statusBadgeClass={keseharianStatus.badge}
+          primaryLabel="Sisa Dompet"
+          primaryFormatted={mask(calculation.remKeseharian)}
+          primaryDanger={calculation.remKeseharian < 0}
+          limitLabel="Batas Maksimal"
+          limitFormatted={mask(calculation.allocKeseharian)}
+          progressPercent={keseharianUsagePct}
+          progressBarClass={getExpenseProgressColor(keseharianUsagePct)}
+          progressLeftText={`Terpakai: ${mask(calculation.spentKeseharian)}`}
+          progressRightText={`${keseharianUsagePct}% dari batas`}
+          isEditingLimit={editingLimitWallet === "keseharian"}
+          inlineLimitTitle={`Batas Maksimal Keseharian (${formatMonthLabel(selectedMonth)}):`}
+          inlineLimitValue={inlineLimitValue}
+          isSavingInlineLimit={isSavingInlineLimit}
+          onStartEditLimit={() =>
+            startInlineLimitEdit("keseharian", calculation.allocKeseharian)
+          }
+          onChangeInlineLimit={setInlineLimitValue}
+          onSaveInlineLimit={() => handleSaveInlineLimit("keseharian")}
+          onCancelInlineLimit={cancelInlineLimitEdit}
+          insightSlot={
             <DailyCycleBox
               paydayCycle={calculation.paydayCycle}
               dailyBudget={calculation.dailyKeseharianBudget}
@@ -1597,158 +1274,53 @@ export const CatWalletsView: React.FC<CatWalletsViewProps> = ({
               accentColorClass="text-indigo-700"
               onEditPayday={startPaydayEdit}
             />
-          </div>
+          }
+          ctaLabel="Catat Keseharian / Keinginan"
+          onCtaClick={() => onOpenQuickAddForWallet("keseharian")}
+          detailsLabel={`Rincian Transaksi (${walletItems.keseharianExpenses.length})`}
+          isExpanded={expandedWallets.keseharian}
+          onToggleExpand={() => toggleExpand("keseharian")}
+          detailsSlot={renderExpenseList(
+            walletItems.keseharianExpenses,
+            "keseharian",
+            "Belum ada transaksi keseharian / keinginan di periode ini."
+          )}
+        />
 
-          <div
-            className="mt-4 pt-3 border-t space-y-2.5"
-            style={{ borderColor: theme.cardBorder }}
-          >
-            <button
-              type="button"
-              onClick={() => onOpenQuickAddForWallet("keseharian")}
-              className="w-full py-2.5 px-4 rounded-xl bg-indigo-700 hover:bg-indigo-800 text-white text-xs font-bold shadow-xs active:scale-95 transition flex items-center justify-center gap-1.5 cursor-pointer"
-            >
-              <Plus className="w-4 h-4" />
-              <span>Catat Keseharian / Keinginan</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => toggleExpand("keseharian")}
-              className="w-full py-2 px-3 rounded-xl bg-[#FAF7F2] hover:bg-stone-100 border border-[#E8E2D8] text-xs font-bold text-stone-600 flex items-center justify-between cursor-pointer transition"
-            >
-              <span>Rincian Transaksi ({walletItems.keseharianExpenses.length})</span>
-              {expandedWallets.keseharian ? (
-                <ChevronUp className="w-4 h-4" />
-              ) : (
-                <ChevronDown className="w-4 h-4" />
-              )}
-            </button>
-
-            {expandedWallets.keseharian && (
-              <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
-                {renderExpenseList(
-                  walletItems.keseharianExpenses,
-                  "keseharian",
-                  "Belum ada transaksi keseharian / keinginan di periode ini."
-                )}
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* ==================== DOMPET 3: INVESTASI ==================== */}
-        <div
-          className="rounded-3xl border p-5 flex flex-col justify-between shadow-2xs hover:shadow-sm transition-all"
-          style={{
-            backgroundColor: theme.cardBg,
-            borderColor: theme.cardBorder,
-          }}
-        >
-          <div className="space-y-4">
-            <div className="flex items-center gap-3">
-              <div className="w-11 h-11 rounded-2xl bg-emerald-50 border border-emerald-200/90 text-emerald-700 flex items-center justify-center shrink-0">
-                <TrendingUp className="w-5 h-5" />
-              </div>
-              <div>
-                <span className="text-[10px] font-black uppercase tracking-wider text-emerald-700 bg-emerald-50 border border-emerald-200/80 px-2 py-0.5 rounded-full">
-                  Dompet 3 • {calculation.pctInvestasi}%
-                </span>
-                <h2
-                  className="text-base sm:text-lg font-black mt-1 leading-tight"
-                  style={{ color: theme.textColor }}
-                >
-                  Dompet Investasi
-                </h2>
-              </div>
-            </div>
-
-            <p className="text-xs text-stone-500 leading-relaxed">
-              Dana masa depan: Reksa Dana Pasar Uang, tabungan reguler, dana darurat, dan celengan target.
-            </p>
-
-            <div className="p-3.5 rounded-2xl bg-emerald-50/50 border border-emerald-200/70 space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <span
-                  className={`px-2 py-0.5 rounded-full text-[10px] font-black ${
-                    investasiProgressPct >= 100
-                      ? "bg-emerald-100 text-emerald-800"
-                      : investasiProgressPct > 0
-                      ? "bg-amber-100 text-amber-800"
-                      : "bg-stone-100 text-stone-600"
-                  }`}
-                >
-                  {investasiProgressPct >= 100
-                    ? "Target Tercapai!"
-                    : `${investasiProgressPct}% Tercapai`}
-                </span>
-
-                {editingLimitWallet !== "investasi" && (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      startInlineLimitEdit("investasi", calculation.allocInvestasi)
-                    }
-                    className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white hover:bg-emerald-100/70 border border-emerald-200 text-[10px] font-bold text-emerald-900 transition cursor-pointer"
-                  >
-                    <Pencil className="w-3 h-3" />
-                    <span>Atur Batas</span>
-                  </button>
-                )}
-              </div>
-
-              <div className="grid grid-cols-2 gap-2.5 items-end">
-                <div className="min-w-0">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-stone-500 block">
-                    Sudah Disetor
-                  </span>
-                  <p className="text-lg sm:text-xl font-black font-mono tracking-tight text-emerald-800 mt-0.5 truncate">
-                    {mask(calculation.realizedInvestasiSalary)}
-                  </p>
-                </div>
-
-                <div className="min-w-0 text-right border-l border-emerald-200/70 pl-2.5">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-800/80 block">
-                    Batas / Target
-                  </span>
-                  <p className="text-base sm:text-lg font-black font-mono tracking-tight text-stone-800 mt-0.5 truncate">
-                    {mask(calculation.allocInvestasi)}
-                  </p>
-                </div>
-              </div>
-
-              {editingLimitWallet === "investasi" && (
-                <InlineLimitForm
-                  walletId="investasi"
-                  title={`Batas / Target Investasi (${formatMonthLabel(selectedMonth)}):`}
-                  value={inlineLimitValue}
-                  isSaving={isSavingInlineLimit}
-                  onChange={setInlineLimitValue}
-                  onSave={() => handleSaveInlineLimit("investasi")}
-                  onCancel={cancelInlineLimitEdit}
-                />
-              )}
-
-              <div className="space-y-1">
-                <div className="w-full h-2 rounded-full bg-white border border-emerald-200/60 overflow-hidden">
-                  <div
-                    className="h-full rounded-full bg-emerald-600 transition-all duration-500"
-                    style={{
-                      width: `${Math.min(100, Math.max(0, investasiProgressPct))}%`,
-                    }}
-                  />
-                </div>
-                <div className="flex items-center justify-between text-[11px] font-semibold text-stone-500">
-                  <span>
-                    {calculation.remInvestasi > 0
-                      ? `Kurang: ${mask(calculation.remInvestasi)}`
-                      : `Surplus: ${mask(Math.abs(calculation.remInvestasi))}`}
-                  </span>
-                  <span>{investasiProgressPct}% dari batas</span>
-                </div>
-              </div>
-            </div>
-
+        <WalletCard
+          walletId="investasi"
+          badgeText={`Dompet 3 • ${calculation.pctInvestasi}%`}
+          title="Dompet Investasi"
+          description="Dana masa depan: Reksa Dana Pasar Uang, tabungan reguler, dana darurat, dan celengan target."
+          icon={TrendingUp}
+          cardBg={theme.cardBg}
+          cardBorder={theme.cardBorder}
+          textColor={theme.textColor}
+          statusLabel={investasiStatus.label}
+          statusBadgeClass={investasiStatus.badge}
+          primaryLabel="Sudah Disetor"
+          primaryFormatted={mask(calculation.realizedInvestasiSalary)}
+          limitLabel="Batas / Target"
+          limitFormatted={mask(calculation.allocInvestasi)}
+          progressPercent={investasiProgressPct}
+          progressBarClass="bg-emerald-600"
+          progressLeftText={
+            calculation.remInvestasi > 0
+              ? `Kurang: ${mask(calculation.remInvestasi)}`
+              : `Surplus: ${mask(Math.abs(calculation.remInvestasi))}`
+          }
+          progressRightText={`${investasiProgressPct}% dari batas`}
+          isEditingLimit={editingLimitWallet === "investasi"}
+          inlineLimitTitle={`Batas / Target Investasi (${formatMonthLabel(selectedMonth)}):`}
+          inlineLimitValue={inlineLimitValue}
+          isSavingInlineLimit={isSavingInlineLimit}
+          onStartEditLimit={() =>
+            startInlineLimitEdit("investasi", calculation.allocInvestasi)
+          }
+          onChangeInlineLimit={setInlineLimitValue}
+          onSaveInlineLimit={() => handleSaveInlineLimit("investasi")}
+          onCancelInlineLimit={cancelInlineLimitEdit}
+          insightSlot={
             <div className="p-3 rounded-2xl bg-[#FAF7F2] border border-[#E8E2D8] flex items-center justify-between gap-2">
               <div className="min-w-0">
                 <p className="text-[10px] font-bold uppercase tracking-wider text-stone-400">
@@ -1773,139 +1345,113 @@ export const CatWalletsView: React.FC<CatWalletsViewProps> = ({
                 </button>
               )}
             </div>
-          </div>
-
-          <div
-            className="mt-4 pt-3 border-t space-y-2.5"
-            style={{ borderColor: theme.cardBorder }}
-          >
-            <button
-              type="button"
-              onClick={() => onOpenQuickAddForWallet("investasi")}
-              className="w-full py-2.5 px-4 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold shadow-xs active:scale-95 transition flex items-center justify-center gap-1.5 cursor-pointer"
-            >
-              <Plus className="w-4 h-4" />
-              <span>Setor ke Dompet Investasi</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => toggleExpand("investasi")}
-              className="w-full py-2 px-3 rounded-xl bg-[#FAF7F2] hover:bg-stone-100 border border-[#E8E2D8] text-xs font-bold text-stone-600 flex items-center justify-between cursor-pointer transition"
-            >
-              <span>
-                Rincian Setoran (
-                {walletItems.salarySavings.length + walletItems.investasiExpenses.length})
-              </span>
-              {expandedWallets.investasi ? (
-                <ChevronUp className="w-4 h-4" />
-              ) : (
-                <ChevronDown className="w-4 h-4" />
-              )}
-            </button>
-
-            {expandedWallets.investasi && (
-              <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
-                {walletItems.salarySavings.length === 0 &&
-                walletItems.investasiExpenses.length === 0 ? (
-                  <p className="text-[11px] text-stone-400 text-center py-3">
-                    Belum ada setoran investasi dari gaji di periode ini.
-                  </p>
-                ) : (
-                  <>
-                    {walletItems.salarySavings.map((sav) => (
-                      <div
-                        key={sav.id}
-                        className="p-2.5 rounded-xl bg-[#FAF7F2] border border-[#E8E2D8] flex items-center justify-between gap-2"
+          }
+          ctaLabel="Setor ke Dompet Investasi"
+          onCtaClick={() => onOpenQuickAddForWallet("investasi")}
+          detailsLabel={`Rincian Setoran (${
+            walletItems.salarySavings.length + walletItems.investasiExpenses.length
+          })`}
+          isExpanded={expandedWallets.investasi}
+          onToggleExpand={() => toggleExpand("investasi")}
+          detailsSlot={
+            walletItems.salarySavings.length === 0 &&
+            walletItems.investasiExpenses.length === 0 ? (
+              <p className="text-[11px] text-stone-400 text-center py-3">
+                Belum ada setoran investasi dari gaji di periode ini.
+              </p>
+            ) : (
+              <>
+                {walletItems.salarySavings.map((sav) => (
+                  <div
+                    key={sav.id}
+                    className="p-2.5 rounded-xl bg-[#FAF7F2] border border-[#E8E2D8] flex items-center justify-between gap-2"
+                  >
+                    <div className="min-w-0">
+                      <p className="text-xs font-bold text-stone-800 truncate">
+                        {sav.accountName}
+                      </p>
+                      <p className="text-[10px] text-stone-400">
+                        {formatTanggalIndo(sav.date)} •{" "}
+                        {sav.targetType === "money_market"
+                          ? "Pasar Uang"
+                          : sav.targetType === "emergency"
+                          ? "Dana Darurat"
+                          : sav.targetType === "goal"
+                          ? "Target Impian"
+                          : "Tabungan Reguler"}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <span className="text-xs font-black font-mono text-emerald-800">
+                        {mask(sav.amount)}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setEditingTx({
+                            id: sav.id,
+                            txType: "savings",
+                            date: sav.date,
+                            month: sav.month,
+                            amount: sav.amount,
+                            targetType: sav.targetType,
+                            accountName: sav.accountName,
+                            fundingSource: sav.fundingSource || "salary",
+                            note: sav.note,
+                          })
+                        }
+                        className="p-1 rounded-lg text-stone-400 hover:text-stone-800 hover:bg-stone-200/60 cursor-pointer"
+                        title="Edit Setoran"
                       >
-                        <div className="min-w-0">
-                          <p className="text-xs font-bold text-stone-800 truncate">
-                            {sav.accountName}
-                          </p>
-                          <p className="text-[10px] text-stone-400">
-                            {formatTanggalIndo(sav.date)} •{" "}
-                            {sav.targetType === "money_market"
-                              ? "Pasar Uang"
-                              : sav.targetType === "emergency"
-                              ? "Dana Darurat"
-                              : sav.targetType === "goal"
-                              ? "Target Impian"
-                              : "Tabungan Reguler"}
-                          </p>
-                        </div>
-                        <div className="flex items-center gap-1.5 shrink-0">
-                          <span className="text-xs font-black font-mono text-emerald-800">
-                            {mask(sav.amount)}
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setEditingTx({
-                                id: sav.id,
-                                txType: "savings",
-                                date: sav.date,
-                                month: sav.month,
-                                amount: sav.amount,
-                                targetType: sav.targetType,
-                                accountName: sav.accountName,
-                                fundingSource: sav.fundingSource || "salary",
-                                note: sav.note,
-                              })
-                            }
-                            className="p-1 rounded-lg text-stone-400 hover:text-stone-800 hover:bg-stone-200/60 cursor-pointer"
-                            title="Edit Setoran"
-                          >
-                            <Pencil className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      </div>
-                    ))}
-                    {walletItems.investasiExpenses.map((exp) => (
-                      <div
-                        key={exp.id}
-                        className="p-2.5 rounded-xl bg-[#FAF7F2] border border-[#E8E2D8] flex items-center justify-between gap-2"
+                        <Pencil className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+                {walletItems.investasiExpenses.map((exp) => (
+                  <div
+                    key={exp.id}
+                    className="p-2.5 rounded-xl bg-[#FAF7F2] border border-[#E8E2D8] flex items-center justify-between gap-2"
+                  >
+                    <div className="min-w-0">
+                      <p className="text-xs font-bold text-stone-800 truncate">
+                        {exp.title || exp.note || exp.category}
+                      </p>
+                      <p className="text-[10px] text-stone-400">
+                        {formatTanggalIndo(exp.date)} • Pos Investasi
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <span className="text-xs font-black font-mono text-emerald-800">
+                        {mask(exp.amount)}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setEditingTx({
+                            id: exp.id,
+                            txType: "expense",
+                            date: exp.date,
+                            month: exp.month,
+                            amount: exp.amount,
+                            category: exp.category,
+                            walletId: exp.walletId,
+                            title: exp.title,
+                            note: exp.note,
+                          })
+                        }
+                        className="p-1 rounded-lg text-stone-400 hover:text-stone-800 hover:bg-stone-200/60 cursor-pointer"
+                        title="Edit Transaksi"
                       >
-                        <div className="min-w-0">
-                          <p className="text-xs font-bold text-stone-800 truncate">
-                            {exp.title || exp.note || exp.category}
-                          </p>
-                          <p className="text-[10px] text-stone-400">
-                            {formatTanggalIndo(exp.date)} • Pos Investasi
-                          </p>
-                        </div>
-                        <div className="flex items-center gap-1.5 shrink-0">
-                          <span className="text-xs font-black font-mono text-emerald-800">
-                            {mask(exp.amount)}
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setEditingTx({
-                                id: exp.id,
-                                txType: "expense",
-                                date: exp.date,
-                                month: exp.month,
-                                amount: exp.amount,
-                                category: exp.category,
-                                walletId: exp.walletId,
-                                title: exp.title,
-                                note: exp.note,
-                              })
-                            }
-                            className="p-1 rounded-lg text-stone-400 hover:text-stone-800 hover:bg-stone-200/60 cursor-pointer"
-                            title="Edit Transaksi"
-                          >
-                            <Pencil className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      </div>
-                    ))}
-                  </>
-                )}
-              </div>
-            )}
-          </div>
-        </div>
+                        <Pencil className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </>
+            )
+          }
+        />
       </div>
 
       {/* Modal Edit Transaksi */}

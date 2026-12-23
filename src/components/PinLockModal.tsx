@@ -13,17 +13,30 @@ import {
   ArrowLeft,
   ExternalLink,
   Fingerprint,
-  ShieldCheck,
-  Trash2,
   Loader2,
 } from "lucide-react";
 import { PinSecurityService } from "@/lib/pinSecurity";
+import { BiometricAuthService } from "@/lib/biometricAuth";
+import { useBiometricUnlock } from "@/hooks/useBiometricUnlock";
 import {
-  BiometricAuthService,
-  BiometricAvailability,
-  BiometricCredentialRecord,
-} from "@/lib/biometricAuth";
+  BiometricSetupPanel,
+  BiometricManagePanel,
+  BiometricLockScanner,
+} from "@/components/BiometricPanels";
 import { CatAnimation } from "./cat-prototype/CatAnimations";
+
+type PinModalMode =
+  | "setup"
+  | "confirm"
+  | "setup_email"
+  | "setup_biometric"
+  | "verify"
+  | "change_old"
+  | "change_new"
+  | "change_email"
+  | "manage_biometric"
+  | "forgot_email"
+  | "forgot_otp";
 
 interface PinLockModalProps {
   isChangeMode?: boolean;
@@ -39,19 +52,7 @@ export const PinLockModal: React.FC<PinLockModalProps> = ({
   const [isLocked, setIsLocked] = useState(true);
   const [isConfigured, setIsConfigured] = useState(false);
   const [isCheckingCloud, setIsCheckingCloud] = useState(true);
-  const [mode, setMode] = useState<
-    | "setup"
-    | "confirm"
-    | "setup_email"
-    | "setup_biometric"
-    | "verify"
-    | "change_old"
-    | "change_new"
-    | "change_email"
-    | "manage_biometric"
-    | "forgot_email"
-    | "forgot_otp"
-  >("verify");
+  const [mode, setMode] = useState<PinModalMode>("verify");
 
   const [enteredPin, setEnteredPin] = useState("");
   const [tempFirstPin, setTempFirstPin] = useState("");
@@ -66,44 +67,51 @@ export const PinLockModal: React.FC<PinLockModalProps> = ({
   const [isSendingEmail, setIsSendingEmail] = useState(false);
   const [isSavingEmail, setIsSavingEmail] = useState(false);
 
-  // Biometrik / Sidik Jari (WebAuthn)
-  const [biometricAvailability, setBiometricAvailability] =
-    useState<BiometricAvailability | null>(null);
-  const [biometricEnabled, setBiometricEnabled] = useState(false);
-  const [biometricRecords, setBiometricRecords] = useState<BiometricCredentialRecord[]>([]);
-  const [isBiometricLoading, setIsBiometricLoading] = useState(false);
-  const [autoBiometricEnabled, setAutoBiometricEnabled] = useState(true);
-  const [unlockMethod, setUnlockMethod] = useState<"biometric" | "pin">("pin");
-  const [biometricHint, setBiometricHint] = useState<string | null>(null);
-  const [lockCycle, setLockCycle] = useState(0);
-
-  const isBiometricPromptActiveRef = useRef(false);
-  const biometricAbortRef = useRef<AbortController | null>(null);
-  const lastAutoPromptCycleRef = useRef(0);
   const isChangeModeRef = useRef(isChangeMode);
-
   useEffect(() => {
     isChangeModeRef.current = isChangeMode;
   }, [isChangeMode]);
 
-  const abortPendingBiometric = useCallback(() => {
-    if (biometricAbortRef.current) {
-      biometricAbortRef.current.abort();
-      biometricAbortRef.current = null;
-    }
+  const triggerShake = useCallback(() => {
+    setIsShaking(true);
+    setTimeout(() => setIsShaking(false), 500);
   }, []);
 
-  const refreshBiometricState = useCallback(async () => {
-    const avail = await BiometricAuthService.getAvailability();
-    const records = BiometricAuthService.getCredentialsForCurrentOrigin();
-    const enabled = records.length > 0;
-    const autoEnabled = BiometricAuthService.isAutoPromptEnabled();
-    setBiometricAvailability(avail);
-    setBiometricRecords(records);
-    setBiometricEnabled(enabled);
-    setAutoBiometricEnabled(autoEnabled);
-    return { avail, records, enabled, autoEnabled };
+  const clearMessages = useCallback(() => {
+    setErrorMsg(null);
+    setSuccessMsg(null);
   }, []);
+
+  const handleBiometricSuccess = useCallback(() => {
+    setIsLocked(false);
+    setEnteredPin("");
+    onUnlocked?.();
+  }, [onUnlocked]);
+
+  const handleBiometricError = useCallback(
+    (msg: string) => {
+      setErrorMsg(msg);
+      triggerShake();
+    },
+    [triggerShake]
+  );
+
+  const handleBiometricSuccessMsg = useCallback((msg: string) => {
+    setErrorMsg(null);
+    setSuccessMsg(msg);
+  }, []);
+
+  // Hook biometrik terpisah (WebAuthn, AbortController, auto-prompt)
+  const bio = useBiometricUnlock({
+    isCheckingCloud,
+    isChangeMode,
+    isLocked,
+    isVerifyMode: mode === "verify",
+    onUnlockSuccess: handleBiometricSuccess,
+    onError: handleBiometricError,
+    onSuccessMessage: handleBiometricSuccessMsg,
+    onClearMessages: clearMessages,
+  });
 
   // Inisialisasi status PIN & sinkronisasi dengan Firebase
   useEffect(() => {
@@ -112,11 +120,9 @@ export const PinLockModal: React.FC<PinLockModalProps> = ({
 
     PinSecurityService.initSync(() => {
       if (!isMounted) return;
-      const hasPin = PinSecurityService.isPinConfigured();
-      setIsConfigured(hasPin);
+      setIsConfigured(PinSecurityService.isPinConfigured());
     });
 
-    // Ambil email pemulihan terdaftar
     PinSecurityService.getRecoveryEmail().then((email) => {
       if (email && isMounted) {
         setRecoveryEmail(email);
@@ -125,22 +131,21 @@ export const PinLockModal: React.FC<PinLockModalProps> = ({
     });
 
     const initPinMode = async () => {
-      const bio = await refreshBiometricState();
+      const bioState = await bio.refresh();
       if (!isMounted) return;
 
       if (isChangeMode) {
-        abortPendingBiometric();
+        bio.abortPending();
         setMode("change_old");
         setIsLocked(true);
         setEnteredPin("");
         setErrorMsg(null);
         setSuccessMsg(null);
-        setBiometricHint(null);
+        bio.setHint(null);
         setIsCheckingCloud(false);
         return;
       }
 
-      // Cek apakah sudah ada PIN (baik lokal maupun di Firebase)
       const hasPin = await PinSecurityService.checkCloudPin();
       if (!isMounted) return;
 
@@ -152,18 +157,11 @@ export const PinLockModal: React.FC<PinLockModalProps> = ({
           setIsLocked(false);
         } else {
           setIsLocked(true);
-          if (bio.avail.platformAvailable && bio.enabled) {
-            setUnlockMethod("biometric");
-            setBiometricHint(null);
-            setLockCycle((prev) => prev + 1);
-          } else {
-            setUnlockMethod("pin");
-          }
+          bio.startNewLockCycle(bioState.avail.platformAvailable && bioState.enabled);
         }
       } else {
-        // Pengguna baru: Belum ada PIN sama sekali di Firebase maupun lokal
         setMode("setup");
-        setUnlockMethod("pin");
+        bio.setUnlockMethod("pin");
         setIsLocked(true);
       }
       setIsCheckingCloud(false);
@@ -173,20 +171,20 @@ export const PinLockModal: React.FC<PinLockModalProps> = ({
 
     return () => {
       isMounted = false;
-      abortPendingBiometric();
+      bio.abortPending();
     };
-  }, [isChangeMode, refreshBiometricState, abortPendingBiometric]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isChangeMode]);
 
   // Listener Auto-Lock saat tab berganti atau aplikasi diminimize ke background
   useEffect(() => {
     if (typeof window === "undefined") return;
 
     const handleVisibilityChange = async () => {
-      // Abaikan event visibilitychange sementara dialog biometrik OS sedang tampil
-      if (isBiometricPromptActiveRef.current) return;
+      if (bio.isPromptActiveRef.current) return;
 
       if (document.visibilityState === "hidden") {
-        abortPendingBiometric();
+        bio.abortPending();
         PinSecurityService.lockSession();
       } else if (document.visibilityState === "visible") {
         if (!PinSecurityService.isSessionUnlocked() && !isChangeModeRef.current) {
@@ -194,23 +192,17 @@ export const PinLockModal: React.FC<PinLockModalProps> = ({
           setEnteredPin("");
           setErrorMsg(null);
           setSuccessMsg(null);
-          setBiometricHint(null);
+          bio.setHint(null);
 
-          // Hanya paksa ke mode verify jika PIN memang sudah pernah dikonfigurasi
           if (!PinSecurityService.isPinConfigured()) {
             setMode("setup");
-            setUnlockMethod("pin");
+            bio.setUnlockMethod("pin");
             return;
           }
 
           setMode("verify");
-          const bio = await refreshBiometricState();
-          if (bio.avail.platformAvailable && bio.enabled) {
-            setUnlockMethod("biometric");
-            setLockCycle((prev) => prev + 1);
-          } else {
-            setUnlockMethod("pin");
-          }
+          const bioState = await bio.refresh();
+          bio.startNewLockCycle(bioState.avail.platformAvailable && bioState.enabled);
         }
       }
     };
@@ -219,20 +211,13 @@ export const PinLockModal: React.FC<PinLockModalProps> = ({
     return () => {
       document.removeEventListener("visibilitychange", handleVisibilityChange);
     };
-  }, [refreshBiometricState, abortPendingBiometric]);
-
-  const triggerShake = () => {
-    setIsShaking(true);
-    setTimeout(() => setIsShaking(false), 500);
-  };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const handleKeyPress = useCallback((digit: string) => {
     setErrorMsg(null);
     setSuccessMsg(null);
-    setEnteredPin((prev) => {
-      if (prev.length >= 6) return prev;
-      return prev + digit;
-    });
+    setEnteredPin((prev) => (prev.length >= 6 ? prev : prev + digit));
   }, []);
 
   const handleDelete = useCallback(() => {
@@ -265,12 +250,11 @@ export const PinLockModal: React.FC<PinLockModalProps> = ({
           setTempFirstPin("");
           setSuccessMsg(null);
 
-          // Cek apakah sudah ada email pemulihan terdaftar
           const existingEmail = await PinSecurityService.getRecoveryEmail();
           if (!existingEmail) {
             setMode("setup_email");
           } else if (
-            biometricAvailability?.platformAvailable &&
+            bio.availability?.platformAvailable &&
             !BiometricAuthService.isEnabledOnThisDevice()
           ) {
             setMode("setup_biometric");
@@ -292,8 +276,7 @@ export const PinLockModal: React.FC<PinLockModalProps> = ({
           setEnteredPin("");
           onUnlocked?.();
         } else {
-          const configured = PinSecurityService.isPinConfigured();
-          if (!configured) {
+          if (!PinSecurityService.isPinConfigured()) {
             setErrorMsg("Belum ada PIN terdaftar. Silakan daftarkan PIN baru.");
             setMode("setup");
           } else {
@@ -303,7 +286,6 @@ export const PinLockModal: React.FC<PinLockModalProps> = ({
           setEnteredPin("");
         }
       } else if (mode === "forgot_otp") {
-        // Verifikasi kode OTP pemulihan email
         const res = await PinSecurityService.verifyEmailOtp(enteredPin);
         if (res.success) {
           setSuccessMsg(res.message);
@@ -342,7 +324,15 @@ export const PinLockModal: React.FC<PinLockModalProps> = ({
     };
 
     processPin();
-  }, [enteredPin, mode, tempFirstPin, onCloseChangeMode, onUnlocked, biometricAvailability]);
+  }, [
+    enteredPin,
+    mode,
+    tempFirstPin,
+    onCloseChangeMode,
+    onUnlocked,
+    bio.availability,
+    triggerShake,
+  ]);
 
   // Listener keyboard fisik (numpad komputer)
   useEffect(() => {
@@ -356,7 +346,7 @@ export const PinLockModal: React.FC<PinLockModalProps> = ({
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape" && isChangeMode) {
-        abortPendingBiometric();
+        bio.abortPending();
         if (PinSecurityService.isSessionUnlocked()) {
           setIsLocked(false);
         }
@@ -367,10 +357,8 @@ export const PinLockModal: React.FC<PinLockModalProps> = ({
       if (isInputMode) return;
 
       if (/^[0-9]$/.test(e.key)) {
-        if (mode === "verify" && unlockMethod === "biometric") {
-          abortPendingBiometric();
-          setUnlockMethod("pin");
-          setBiometricHint(null);
+        if (mode === "verify" && bio.unlockMethod === "biometric") {
+          bio.switchToPin();
         }
         handleKeyPress(e.key);
       } else if (e.key === "Backspace") {
@@ -385,18 +373,21 @@ export const PinLockModal: React.FC<PinLockModalProps> = ({
   }, [
     isLocked,
     mode,
-    unlockMethod,
+    bio,
     handleKeyPress,
     handleDelete,
     isChangeMode,
     onCloseChangeMode,
-    abortPendingBiometric,
   ]);
 
-  // Handler saat menyimpan email pemulihan
+  // Handler simpan email pemulihan
   const handleSaveRecoveryEmail = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!customEmailInput || !customEmailInput.includes("@") || !customEmailInput.includes(".")) {
+    if (
+      !customEmailInput ||
+      !customEmailInput.includes("@") ||
+      !customEmailInput.includes(".")
+    ) {
       setErrorMsg("Masukkan format alamat email yang valid.");
       triggerShake();
       return;
@@ -413,7 +404,7 @@ export const PinLockModal: React.FC<PinLockModalProps> = ({
       setSuccessMsg(null);
       if (mode === "setup_email") {
         if (
-          biometricAvailability?.platformAvailable &&
+          bio.availability?.platformAvailable &&
           !BiometricAuthService.isEnabledOnThisDevice()
         ) {
           setMode("setup_biometric");
@@ -432,200 +423,7 @@ export const PinLockModal: React.FC<PinLockModalProps> = ({
     }, 700);
   };
 
-  // Handler verifikasi sidik jari untuk membuka kunci (mendukung otomatis & ketukan manual)
-  const triggerBiometricUnlock = useCallback(
-    async (isAuto = false) => {
-      if (isAuto && isBiometricPromptActiveRef.current) return;
-
-      abortPendingBiometric();
-      const controller = new AbortController();
-      biometricAbortRef.current = controller;
-
-      setErrorMsg(null);
-      setSuccessMsg(null);
-      setBiometricHint(null);
-      setIsBiometricLoading(true);
-      isBiometricPromptActiveRef.current = true;
-
-      try {
-        const res = await BiometricAuthService.authenticate({
-          signal: controller.signal,
-        });
-
-        // Abaikan jika sudah digantikan oleh permintaan baru atau dibatalkan secara terprogram
-        if (biometricAbortRef.current !== controller || res.aborted) {
-          return;
-        }
-
-        if (res.success) {
-          PinSecurityService.unlockSession();
-          setIsLocked(false);
-          setEnteredPin("");
-          setBiometricHint(null);
-          onUnlocked?.();
-        } else if (res.cancelled) {
-          setBiometricHint(
-            isAuto
-              ? "Ketuk ikon sidik jari di bawah untuk memindai, atau masuk dengan PIN."
-              : "Pemindaian dibatalkan. Ketuk ikon sidik jari untuk mencoba lagi atau gunakan PIN."
-          );
-        } else {
-          setErrorMsg(res.message);
-          triggerShake();
-        }
-      } finally {
-        if (biometricAbortRef.current === controller) {
-          biometricAbortRef.current = null;
-          isBiometricPromptActiveRef.current = false;
-          setIsBiometricLoading(false);
-        }
-      }
-    },
-    [abortPendingBiometric, onUnlocked]
-  );
-
-  // Otomatis memunculkan sensor sidik jari saat layar kunci tampil (seperti App Lock Xiaomi)
-  useEffect(() => {
-    if (
-      isCheckingCloud ||
-      isChangeMode ||
-      !isLocked ||
-      mode !== "verify" ||
-      unlockMethod !== "biometric" ||
-      !biometricEnabled ||
-      !biometricAvailability?.platformAvailable ||
-      !autoBiometricEnabled ||
-      lockCycle === 0 ||
-      lastAutoPromptCycleRef.current === lockCycle
-    ) {
-      return;
-    }
-
-    if (typeof document !== "undefined" && document.visibilityState !== "visible") {
-      return;
-    }
-
-    const timer = window.setTimeout(() => {
-      if (
-        document.visibilityState === "visible" &&
-        lastAutoPromptCycleRef.current !== lockCycle
-      ) {
-        lastAutoPromptCycleRef.current = lockCycle;
-        triggerBiometricUnlock(true);
-      }
-    }, 220);
-
-    return () => {
-      window.clearTimeout(timer);
-    };
-  }, [
-    isCheckingCloud,
-    isChangeMode,
-    isLocked,
-    mode,
-    unlockMethod,
-    biometricEnabled,
-    biometricAvailability,
-    autoBiometricEnabled,
-    lockCycle,
-    triggerBiometricUnlock,
-  ]);
-
-  // Handler tombol beralih ke mode PIN 6-Digit
-  const handleSwitchToPin = () => {
-    abortPendingBiometric();
-    isBiometricPromptActiveRef.current = false;
-    setIsBiometricLoading(false);
-    setErrorMsg(null);
-    setSuccessMsg(null);
-    setBiometricHint(null);
-    setUnlockMethod("pin");
-  };
-
-  // Handler tombol beralih kembali ke mode Sidik Jari dan langsung pindai
-  const handleSwitchToBiometric = () => {
-    setErrorMsg(null);
-    setSuccessMsg(null);
-    setBiometricHint(null);
-    setEnteredPin("");
-    setUnlockMethod("biometric");
-    triggerBiometricUnlock(false);
-  };
-
-  // Handler aktivasi/pendaftaran sidik jari perangkat
-  const handleBiometricRegister = async () => {
-    setErrorMsg(null);
-    setSuccessMsg(null);
-    setIsBiometricLoading(true);
-    isBiometricPromptActiveRef.current = true;
-
-    try {
-      const res = await BiometricAuthService.register(recoveryEmail || customEmailInput);
-      if (res.success) {
-        BiometricAuthService.setAutoPromptEnabled(true);
-        await refreshBiometricState();
-        setSuccessMsg(res.message);
-        if (mode === "setup_biometric") {
-          setTimeout(() => {
-            setSuccessMsg(null);
-            setIsLocked(false);
-            onUnlocked?.();
-          }, 700);
-        }
-      } else {
-        setErrorMsg(res.message);
-        triggerShake();
-      }
-    } finally {
-      isBiometricPromptActiveRef.current = false;
-      setIsBiometricLoading(false);
-    }
-  };
-
-  // Handler tes verifikasi sidik jari dari menu Keamanan
-  const handleBiometricTest = async () => {
-    setErrorMsg(null);
-    setSuccessMsg(null);
-    setIsBiometricLoading(true);
-    isBiometricPromptActiveRef.current = true;
-
-    try {
-      const res = await BiometricAuthService.authenticate();
-      if (res.success) {
-        setSuccessMsg("Sidik jari terverifikasi dengan sukses!");
-      } else {
-        setErrorMsg(res.message);
-        triggerShake();
-      }
-    } finally {
-      isBiometricPromptActiveRef.current = false;
-      setIsBiometricLoading(false);
-    }
-  };
-
-  // Handler toggle otomatis pindai sidik jari saat buka aplikasi
-  const handleToggleAutoBiometric = () => {
-    const next = !autoBiometricEnabled;
-    BiometricAuthService.setAutoPromptEnabled(next);
-    setAutoBiometricEnabled(next);
-    setErrorMsg(null);
-    setSuccessMsg(
-      next
-        ? "Pindai sidik jari otomatis saat buka aplikasi diaktifkan."
-        : "Pindai otomatis dimatikan. Anda tetap bisa mengetuk ikon sidik jari secara manual."
-    );
-  };
-
-  // Handler menonaktifkan sidik jari perangkat ini
-  const handleBiometricDisable = async () => {
-    BiometricAuthService.disableForCurrentOrigin();
-    await refreshBiometricState();
-    setUnlockMethod("pin");
-    setErrorMsg(null);
-    setSuccessMsg("Masuk dengan sidik jari dinonaktifkan untuk perangkat ini.");
-  };
-
-  // Handler saat meminta reset via email
+  // Handler permintaan reset PIN via email
   const handleRequestEmailReset = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!recoveryEmail) {
@@ -643,15 +441,19 @@ export const PinLockModal: React.FC<PinLockModalProps> = ({
       setGeneratedOtp(res.otp || "");
       setMode("forgot_otp");
       setEnteredPin("");
-      setSuccessMsg(`Kode 6-digit telah dibuat untuk ${recoveryEmail}. Masukkan kode untuk mereset PIN.`);
+      setSuccessMsg(
+        `Kode 6-digit telah dibuat untuk ${recoveryEmail}. Masukkan kode untuk mereset PIN.`
+      );
 
-      // Buka email client (mailto) jika diizinkan browser
       if (typeof window !== "undefined") {
         const subject = encodeURIComponent("[Tokyo Neko] Kode Verifikasi Reset PIN");
         const body = encodeURIComponent(
           `Halo,\n\nKode verifikasi reset PIN Tokyo Neko Anda adalah: ${res.otp}\n\nKode ini berlaku selama 15 menit. Masukkan kode ini pada aplikasi untuk membuat PIN baru.\n\nSalam,\nTokyo Neko FinPlan`
         );
-        window.open(`mailto:${recoveryEmail}?subject=${subject}&body=${body}`, "_blank");
+        window.open(
+          `mailto:${recoveryEmail}?subject=${subject}&body=${body}`,
+          "_blank"
+        );
       }
     } else {
       setErrorMsg(res.message);
@@ -687,12 +489,12 @@ export const PinLockModal: React.FC<PinLockModalProps> = ({
   const isBiometricDefaultVerify =
     !isChangeMode &&
     mode === "verify" &&
-    unlockMethod === "biometric" &&
-    biometricEnabled &&
-    !!biometricAvailability?.platformAvailable;
+    bio.unlockMethod === "biometric" &&
+    bio.enabled &&
+    !!bio.availability?.platformAvailable;
 
   const MODE_META: Record<
-    typeof mode,
+    PinModalMode,
     { title: string; subtitle: string; badge: "mail" | "fingerprint" | "lock" }
   > = {
     forgot_email: {
@@ -756,10 +558,10 @@ export const PinLockModal: React.FC<PinLockModalProps> = ({
         ? "Buka Kunci Sidik Jari"
         : "Masukkan PIN Keamanan",
       subtitle: isBiometricDefaultVerify
-        ? isBiometricLoading
+        ? bio.isLoading
           ? "Tempelkan jari Anda pada sensor sidik jari untuk langsung masuk."
           : "Sentuh ikon sidik jari di bawah untuk memindai, atau pilih masuk dengan PIN."
-        : biometricEnabled && biometricAvailability?.platformAvailable
+        : bio.enabled && bio.availability?.platformAvailable
         ? "Ketik 6 digit PIN atau beralih ke sidik jari untuk membuka kunci."
         : "Ketik 6 digit PIN yang sudah Anda daftarkan untuk masuk.",
       badge: isBiometricDefaultVerify ? "fingerprint" : "lock",
@@ -770,10 +572,10 @@ export const PinLockModal: React.FC<PinLockModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-100 bg-[#FAF7F2]/95 backdrop-blur-md flex flex-col items-center justify-center p-4 overflow-y-auto select-none animate-fade-in text-stone-900">
-      {/* Tombol Tutup jika dalam mode Ganti PIN */}
       {isChangeMode && (
         <button
           onClick={() => {
+            bio.abortPending();
             if (PinSecurityService.isSessionUnlocked()) {
               setIsLocked(false);
             }
@@ -786,8 +588,12 @@ export const PinLockModal: React.FC<PinLockModalProps> = ({
         </button>
       )}
 
-      <div className={`w-full max-w-xs flex flex-col items-center text-center space-y-4 sm:space-y-5 ${isShaking ? "animate-shake" : ""}`}>
-        {/* Tab Pemilih Pengaturan Keamanan PIN, Sidik Jari & Email (Khusus Mode Kelola / Ganti) */}
+      <div
+        className={`w-full max-w-xs flex flex-col items-center text-center space-y-4 sm:space-y-5 ${
+          isShaking ? "animate-shake" : ""
+        }`}
+      >
+        {/* Tab Pemilih Pengaturan Keamanan PIN, Sidik Jari & Email */}
         {isChangeMode && (
           <div className="flex items-center p-1 bg-stone-100/90 rounded-2xl border border-[#E8E2D8] w-full max-w-[300px] shadow-2xs">
             <button
@@ -795,8 +601,7 @@ export const PinLockModal: React.FC<PinLockModalProps> = ({
               onClick={() => {
                 setMode("change_old");
                 setEnteredPin("");
-                setErrorMsg(null);
-                setSuccessMsg(null);
+                clearMessages();
               }}
               className={`flex-1 py-1.5 px-2 rounded-xl text-[11px] font-bold transition-all cursor-pointer flex items-center justify-center gap-1 ${
                 mode === "change_old" || mode === "change_new"
@@ -812,9 +617,8 @@ export const PinLockModal: React.FC<PinLockModalProps> = ({
               onClick={() => {
                 setMode("manage_biometric");
                 setEnteredPin("");
-                setErrorMsg(null);
-                setSuccessMsg(null);
-                refreshBiometricState();
+                clearMessages();
+                bio.refresh();
               }}
               className={`flex-1 py-1.5 px-2 rounded-xl text-[11px] font-bold transition-all cursor-pointer flex items-center justify-center gap-1 ${
                 mode === "manage_biometric"
@@ -831,8 +635,7 @@ export const PinLockModal: React.FC<PinLockModalProps> = ({
                 setMode("change_email");
                 setCustomEmailInput(recoveryEmail || "");
                 setEnteredPin("");
-                setErrorMsg(null);
-                setSuccessMsg(null);
+                clearMessages();
               }}
               className={`flex-1 py-1.5 px-2 rounded-xl text-[11px] font-bold transition-all cursor-pointer flex items-center justify-center gap-1 ${
                 mode === "change_email"
@@ -846,7 +649,7 @@ export const PinLockModal: React.FC<PinLockModalProps> = ({
           </div>
         )}
 
-        {/* Ikon Neko Mascot / Kunci / Sidik Jari / Email */}
+        {/* Ikon Neko Mascot + Badge */}
         <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-3xl bg-white border border-[#E8E2D8] p-2 shadow-md flex items-center justify-center relative">
           <CatAnimation variant="maneki" className="w-full h-full" />
           <div className="absolute -bottom-1 -right-1 w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-[#854D0E] text-white flex items-center justify-center shadow-xs border-2 border-white">
@@ -860,7 +663,7 @@ export const PinLockModal: React.FC<PinLockModalProps> = ({
           </div>
         </div>
 
-        {/* Teks Judul */}
+        {/* Teks Judul & Subjudul */}
         <div className="space-y-1">
           <h2 className="text-lg sm:text-xl font-black text-stone-900 tracking-tight leading-tight">
             {activeModeMeta.title}
@@ -870,7 +673,6 @@ export const PinLockModal: React.FC<PinLockModalProps> = ({
           </p>
         </div>
 
-        {/* Indikator Langkah untuk Setup & Confirm Mode */}
         {(mode === "setup" || mode === "confirm") && (
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-50 border border-amber-200/80 text-[11px] font-bold text-[#854D0E] shadow-2xs animate-fade-in">
             <Sparkles className="w-3 h-3 text-[#854D0E]" />
@@ -882,7 +684,6 @@ export const PinLockModal: React.FC<PinLockModalProps> = ({
           </div>
         )}
 
-        {/* Notifikasi Sukses */}
         {successMsg && (
           <div className="flex items-center gap-1.5 text-xs font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-xl animate-fade-in max-w-xs text-left">
             <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600" />
@@ -890,7 +691,6 @@ export const PinLockModal: React.FC<PinLockModalProps> = ({
           </div>
         )}
 
-        {/* Pesan Kesalahan */}
         {errorMsg && (
           <div className="flex items-center gap-1.5 text-xs font-bold text-rose-600 bg-rose-50 border border-rose-200 px-3 py-1.5 rounded-xl animate-fade-in max-w-xs text-left">
             <AlertCircle className="w-4 h-4 shrink-0 text-rose-600" />
@@ -898,205 +698,40 @@ export const PinLockModal: React.FC<PinLockModalProps> = ({
           </div>
         )}
 
-        {/* ============================================================== */}
-        {/* TAMPILAN KHUSUS BIOMETRIK / SIDIK JARI & FORM EMAIL            */}
-        {/* ============================================================== */}
+        {/* PANEL KONTEN SESUAI MODE */}
         {mode === "setup_biometric" ? (
-          <div className="w-full space-y-3 pt-1">
-            <div className="p-3.5 rounded-2xl bg-white border border-[#E8E2D8] text-left space-y-2 shadow-2xs">
-              <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-xl bg-amber-50 border border-amber-200/80 flex items-center justify-center shrink-0">
-                  <Fingerprint className="w-5 h-5 text-[#854D0E]" />
-                </div>
-                <div>
-                  <p className="text-xs font-black text-stone-800">
-                    2 Cara Masuk: PIN & Sidik Jari
-                  </p>
-                  <p className="text-[11px] text-stone-500">
-                    PIN tetap berlaku sebagai cadangan kapan saja.
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            <button
-              type="button"
-              onClick={handleBiometricRegister}
-              disabled={isBiometricLoading}
-              className="w-full py-2.5 px-4 rounded-xl bg-[#854D0E] hover:bg-[#713F12] text-white font-bold text-xs shadow-xs active:scale-95 transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
-            >
-              {isBiometricLoading ? (
-                <Loader2 className="w-4 h-4 animate-spin" />
-              ) : (
-                <Fingerprint className="w-4 h-4" />
-              )}
-              <span>
-                {isBiometricLoading ? "Menunggu Sensor..." : "Aktifkan Sidik Jari Sekarang"}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setIsLocked(false);
-                onUnlocked?.();
-              }}
-              className="w-full py-1 text-xs font-medium text-stone-400 hover:text-stone-700 transition cursor-pointer"
-            >
-              Nanti Saja →
-            </button>
-          </div>
+          <BiometricSetupPanel
+            isLoading={bio.isLoading}
+            onRegister={() =>
+              bio.register(recoveryEmail || customEmailInput, () => {
+                setTimeout(() => {
+                  setSuccessMsg(null);
+                  setIsLocked(false);
+                  onUnlocked?.();
+                }, 700);
+              })
+            }
+            onSkip={() => {
+              setIsLocked(false);
+              onUnlocked?.();
+            }}
+          />
         ) : mode === "manage_biometric" ? (
-          <div className="w-full space-y-3 pt-1">
-            <div className="p-3.5 rounded-2xl bg-white border border-[#E8E2D8] text-left space-y-2.5 shadow-2xs">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <div
-                    className={`w-8 h-8 rounded-xl flex items-center justify-center border ${
-                      biometricEnabled
-                        ? "bg-emerald-50 border-emerald-200 text-emerald-700"
-                        : "bg-amber-50 border-amber-200 text-[#854D0E]"
-                    }`}
-                  >
-                    {biometricEnabled ? (
-                      <ShieldCheck className="w-4 h-4" />
-                    ) : (
-                      <Fingerprint className="w-4 h-4" />
-                    )}
-                  </div>
-                  <div>
-                    <p className="text-xs font-black text-stone-800">
-                      Status Sidik Jari
-                    </p>
-                    <p className="text-[11px] text-stone-500">
-                      {biometricEnabled ? "Aktif di perangkat ini" : "Belum diaktifkan"}
-                    </p>
-                  </div>
-                </div>
-                <span
-                  className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
-                    biometricEnabled
-                      ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                      : "bg-stone-100 text-stone-500 border-stone-200"
-                  }`}
-                >
-                  {biometricEnabled ? "AKTIF" : "NONAKTIF"}
-                </span>
-              </div>
-
-              {biometricEnabled && biometricRecords.length > 0 && (
-                <div className="pt-2 border-t border-[#F0EAE1] space-y-2.5">
-                  {biometricRecords.map((rec) => (
-                    <div
-                      key={rec.id}
-                      className="flex items-center justify-between text-[11px] text-stone-600"
-                    >
-                      <span className="font-semibold truncate">{rec.label}</span>
-                      <span className="text-[10px] text-stone-400 shrink-0">
-                        {new Date(rec.createdAt).toLocaleDateString("id-ID")}
-                      </span>
-                    </div>
-                  ))}
-
-                  {/* Toggle Default Pindai Otomatis saat Aplikasi Dibuka */}
-                  <div className="pt-2 border-t border-[#F0EAE1] flex items-center justify-between gap-2">
-                    <div className="min-w-0">
-                      <p className="text-[11px] font-bold text-stone-800">
-                        Otomatis Pindai (Default)
-                      </p>
-                      <p className="text-[10px] text-stone-400 leading-snug">
-                        Langsung pindai sidik jari saat buka aplikasi tanpa klik tombol.
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      role="switch"
-                      aria-checked={autoBiometricEnabled}
-                      onClick={handleToggleAutoBiometric}
-                      className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors cursor-pointer ${
-                        autoBiometricEnabled ? "bg-[#854D0E]" : "bg-stone-300"
-                      }`}
-                    >
-                      <span
-                        className={`inline-block h-4 w-4 transform rounded-full bg-white shadow-xs transition-transform ${
-                          autoBiometricEnabled ? "translate-x-6" : "translate-x-1"
-                        }`}
-                      />
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              {biometricAvailability && !biometricAvailability.platformAvailable && (
-                <p className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-xl p-2.5 leading-relaxed">
-                  {biometricAvailability.message}
-                </p>
-              )}
-            </div>
-
-            {biometricAvailability?.platformAvailable && (
-              <>
-                {!biometricEnabled ? (
-                  <button
-                    type="button"
-                    onClick={handleBiometricRegister}
-                    disabled={isBiometricLoading}
-                    className="w-full py-2.5 px-4 rounded-xl bg-[#854D0E] hover:bg-[#713F12] text-white font-bold text-xs shadow-xs active:scale-95 transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
-                  >
-                    {isBiometricLoading ? (
-                      <Loader2 className="w-4 h-4 animate-spin" />
-                    ) : (
-                      <Fingerprint className="w-4 h-4" />
-                    )}
-                    <span>
-                      {isBiometricLoading ? "Menunggu Sensor..." : "Aktifkan Sidik Jari"}
-                    </span>
-                  </button>
-                ) : (
-                  <div className="space-y-2">
-                    <button
-                      type="button"
-                      onClick={handleBiometricTest}
-                      disabled={isBiometricLoading}
-                      className="w-full py-2.5 px-4 rounded-xl bg-[#854D0E] hover:bg-[#713F12] text-white font-bold text-xs shadow-xs active:scale-95 transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
-                    >
-                      {isBiometricLoading ? (
-                        <Loader2 className="w-4 h-4 animate-spin" />
-                      ) : (
-                        <Fingerprint className="w-4 h-4" />
-                      )}
-                      <span>
-                        {isBiometricLoading ? "Memverifikasi..." : "Tes Verifikasi Sidik Jari"}
-                      </span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={handleBiometricDisable}
-                      disabled={isBiometricLoading}
-                      className="w-full py-2 px-4 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 font-bold text-xs active:scale-95 transition flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                      <span>Nonaktifkan Sidik Jari</span>
-                    </button>
-                  </div>
-                )}
-              </>
-            )}
-
-            <button
-              type="button"
-              onClick={() => {
-                setMode("change_old");
-                setErrorMsg(null);
-                setSuccessMsg(null);
-              }}
-              className="w-full py-1.5 text-xs font-bold text-stone-500 hover:text-stone-800 transition cursor-pointer flex items-center justify-center gap-1"
-            >
-              <ArrowLeft className="w-3.5 h-3.5" />
-              <span>Kembali ke Ganti PIN</span>
-            </button>
-          </div>
+          <BiometricManagePanel
+            enabled={bio.enabled}
+            records={bio.records}
+            availability={bio.availability}
+            autoEnabled={bio.autoEnabled}
+            isLoading={bio.isLoading}
+            onRegister={() => bio.register(recoveryEmail || customEmailInput)}
+            onTest={bio.testVerify}
+            onDisable={bio.disable}
+            onToggleAuto={bio.toggleAutoPrompt}
+            onBackToPin={() => {
+              setMode("change_old");
+              clearMessages();
+            }}
+          />
         ) : mode === "setup_email" ? (
           <form onSubmit={handleSaveRecoveryEmail} className="w-full space-y-3 pt-1">
             <div className="space-y-1 text-left">
@@ -1130,7 +765,7 @@ export const PinLockModal: React.FC<PinLockModalProps> = ({
               type="button"
               onClick={() => {
                 if (
-                  biometricAvailability?.platformAvailable &&
+                  bio.availability?.platformAvailable &&
                   !BiometricAuthService.isEnabledOnThisDevice()
                 ) {
                   setMode("setup_biometric");
@@ -1217,9 +852,8 @@ export const PinLockModal: React.FC<PinLockModalProps> = ({
               type="button"
               onClick={() => {
                 setMode("verify");
-                setErrorMsg(null);
-                setSuccessMsg(null);
-                setBiometricHint(null);
+                clearMessages();
+                bio.setHint(null);
               }}
               className="w-full py-1.5 text-xs font-bold text-stone-500 hover:text-stone-800 transition cursor-pointer flex items-center justify-center gap-1"
             >
@@ -1228,104 +862,20 @@ export const PinLockModal: React.FC<PinLockModalProps> = ({
             </button>
           </form>
         ) : isBiometricDefaultVerify ? (
-          /* ============================================================== */
-          /* TAMPILAN DEFAULT SIDIK JARI (OTOMATIS PINDAI ALA APP LOCK HP)  */
-          /* ============================================================== */
-          <div className="w-full max-w-[280px] flex flex-col items-center space-y-5 pt-2">
-            {/* Lingkaran Pemindai Sidik Jari Interaktif */}
-            <div className="relative flex items-center justify-center py-2">
-              {isBiometricLoading && (
-                <>
-                  <span className="absolute w-32 h-32 rounded-full bg-amber-300/25 animate-ping" />
-                  <span className="absolute w-28 h-28 rounded-full border-2 border-[#854D0E]/30 animate-pulse" />
-                </>
-              )}
-              <button
-                type="button"
-                onClick={() => triggerBiometricUnlock(false)}
-                disabled={isBiometricLoading}
-                aria-label="Pindai Sidik Jari untuk Masuk"
-                className={`relative z-10 w-24 h-24 sm:w-28 sm:h-28 rounded-full flex items-center justify-center border-2 transition-all cursor-pointer active:scale-95 ${
-                  isBiometricLoading
-                    ? "bg-[#854D0E] border-[#854D0E] text-white shadow-lg shadow-amber-900/20"
-                    : "bg-white hover:bg-amber-50 border-amber-300/90 text-[#854D0E] shadow-md"
-                }`}
-              >
-                {isBiometricLoading ? (
-                  <Fingerprint className="w-12 h-12 sm:w-14 sm:h-14 animate-pulse" />
-                ) : (
-                  <Fingerprint className="w-12 h-12 sm:w-14 sm:h-14" />
-                )}
-              </button>
-            </div>
-
-            {/* Status Pemindaian */}
-            <div className="space-y-1.5 text-center">
-              <div
-                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold border ${
-                  isBiometricLoading
-                    ? "bg-amber-50 border-amber-200 text-[#854D0E]"
-                    : "bg-white border-[#E8E2D8] text-stone-600"
-                }`}
-              >
-                {isBiometricLoading ? (
-                  <Loader2 className="w-3.5 h-3.5 animate-spin text-[#854D0E]" />
-                ) : (
-                  <Fingerprint className="w-3.5 h-3.5 text-[#854D0E]" />
-                )}
-                <span>
-                  {isBiometricLoading
-                    ? "Menunggu sensor sidik jari..."
-                    : "Ketuk ikon untuk pindai sidik jari"}
-                </span>
-              </div>
-
-              {biometricHint && (
-                <p className="text-[11px] text-stone-500 leading-relaxed px-2">
-                  {biometricHint}
-                </p>
-              )}
-            </div>
-
-            {/* Pemisah & Opsi Beralih ke PIN 6-Digit */}
-            <div className="w-full space-y-2.5 pt-1">
-              <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-wider text-stone-400">
-                <span className="h-px flex-1 bg-[#E8E2D8]" />
-                <span>atau cara lain</span>
-                <span className="h-px flex-1 bg-[#E8E2D8]" />
-              </div>
-
-              <button
-                type="button"
-                onClick={handleSwitchToPin}
-                className="w-full py-2.5 px-4 rounded-2xl bg-white hover:bg-stone-100/80 active:scale-95 border border-[#E8E2D8] text-stone-800 font-bold text-xs shadow-xs transition-all flex items-center justify-center gap-2 cursor-pointer"
-              >
-                <KeyRound className="w-4 h-4 text-[#854D0E]" />
-                <span>Masuk dengan PIN 6-Digit</span>
-              </button>
-            </div>
-
-            {/* Tautan Lupa PIN */}
-            <button
-              type="button"
-              onClick={() => {
-                abortPendingBiometric();
-                setMode("forgot_email");
-                setEnteredPin("");
-                setErrorMsg(null);
-                setSuccessMsg(null);
-                setBiometricHint(null);
-              }}
-              className="text-xs font-bold text-stone-500 hover:text-stone-800 transition cursor-pointer flex items-center gap-1"
-            >
-              <Mail className="w-3.5 h-3.5 text-stone-400" />
-              <span>Lupa PIN? Reset via Email</span>
-            </button>
-          </div>
+          <BiometricLockScanner
+            isLoading={bio.isLoading}
+            hint={bio.hint}
+            onScan={() => bio.triggerUnlock(false)}
+            onSwitchToPin={bio.switchToPin}
+            onForgotPin={() => {
+              bio.abortPending();
+              setMode("forgot_email");
+              setEnteredPin("");
+              clearMessages();
+              bio.setHint(null);
+            }}
+          />
         ) : (
-          /* ============================================================== */
-          /* TAMPILAN STANDAR NUMPAD (VERIFY, SETUP, CONFIRM, FORGOT_OTP)   */
-          /* ============================================================== */
           <>
             {/* Indikator 6 Digit Bulat */}
             <div className="flex items-center gap-3 py-1">
@@ -1344,7 +894,7 @@ export const PinLockModal: React.FC<PinLockModalProps> = ({
               })}
             </div>
 
-            {/* Numpad Sentuh Mobile Ramah */}
+            {/* Numpad Sentuh */}
             <div className="grid grid-cols-3 gap-2.5 sm:gap-3 w-full max-w-[260px] pt-1">
               {["1", "2", "3", "4", "5", "6", "7", "8", "9"].map((digit) => (
                 <button
@@ -1380,11 +930,11 @@ export const PinLockModal: React.FC<PinLockModalProps> = ({
               </button>
             </div>
 
-            {/* Tombol Masuk Alternatif dengan Sidik Jari (2 Cara Masuk) */}
+            {/* Tombol Masuk Alternatif dengan Sidik Jari */}
             {!isChangeMode &&
               mode === "verify" &&
-              biometricEnabled &&
-              biometricAvailability?.platformAvailable && (
+              bio.enabled &&
+              bio.availability?.platformAvailable && (
                 <div className="w-full max-w-[260px] pt-1 space-y-2">
                   <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-wider text-stone-400">
                     <span className="h-px flex-1 bg-[#E8E2D8]" />
@@ -1393,17 +943,20 @@ export const PinLockModal: React.FC<PinLockModalProps> = ({
                   </div>
                   <button
                     type="button"
-                    onClick={handleSwitchToBiometric}
-                    disabled={isBiometricLoading}
+                    onClick={() => {
+                      setEnteredPin("");
+                      bio.switchToBiometricAndScan();
+                    }}
+                    disabled={bio.isLoading}
                     className="w-full py-2.5 px-4 rounded-2xl bg-amber-50 hover:bg-amber-100/80 active:scale-95 border border-amber-300/80 text-[#854D0E] font-bold text-xs shadow-xs transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
                   >
-                    {isBiometricLoading ? (
+                    {bio.isLoading ? (
                       <Loader2 className="w-4 h-4 animate-spin" />
                     ) : (
                       <Fingerprint className="w-4 h-4" />
                     )}
                     <span>
-                      {isBiometricLoading
+                      {bio.isLoading
                         ? "Memverifikasi Sidik Jari..."
                         : "Masuk dengan Sidik Jari"}
                     </span>
@@ -1411,10 +964,10 @@ export const PinLockModal: React.FC<PinLockModalProps> = ({
                 </div>
               )}
 
-            {/* Tombol Bantuan Tambahan di Bawah Numpad */}
+            {/* Bantuan di bawah numpad */}
             {!isChangeMode && mode === "verify" && (
               <div className="flex flex-col items-center gap-1.5 pt-2">
-                {!biometricEnabled && biometricAvailability?.platformAvailable && (
+                {!bio.enabled && bio.availability?.platformAvailable && (
                   <p className="text-[11px] font-medium text-stone-400 flex items-center gap-1">
                     <Fingerprint className="w-3.5 h-3.5 text-[#854D0E]" />
                     <span>Sidik jari bisa diaktifkan di menu Keamanan</span>
@@ -1425,8 +978,7 @@ export const PinLockModal: React.FC<PinLockModalProps> = ({
                   onClick={() => {
                     setMode("forgot_email");
                     setEnteredPin("");
-                    setErrorMsg(null);
-                    setSuccessMsg(null);
+                    clearMessages();
                   }}
                   className="text-xs font-bold text-stone-500 hover:text-stone-800 transition cursor-pointer flex items-center gap-1"
                 >
@@ -1438,12 +990,12 @@ export const PinLockModal: React.FC<PinLockModalProps> = ({
                   onClick={() => {
                     setMode("setup");
                     setEnteredPin("");
-                    setErrorMsg(null);
-                    setSuccessMsg(null);
+                    clearMessages();
                   }}
                   className="text-[11px] font-medium text-stone-400 hover:text-[#854D0E] transition cursor-pointer"
                 >
-                  Belum punya PIN? <span className="underline font-bold text-[#854D0E]">Buat PIN Baru</span>
+                  Belum punya PIN?{" "}
+                  <span className="underline font-bold text-[#854D0E]">Buat PIN Baru</span>
                 </button>
               </div>
             )}
@@ -1454,11 +1006,16 @@ export const PinLockModal: React.FC<PinLockModalProps> = ({
                   <button
                     type="button"
                     onClick={() => {
-                      const subject = encodeURIComponent("[Tokyo Neko] Kode Verifikasi Reset PIN");
+                      const subject = encodeURIComponent(
+                        "[Tokyo Neko] Kode Verifikasi Reset PIN"
+                      );
                       const body = encodeURIComponent(
                         `Halo,\n\nKode verifikasi reset PIN Tokyo Neko Anda adalah: ${generatedOtp}\n\nMasukkan kode ini pada aplikasi untuk membuat PIN baru.\n\nSalam,\nTokyo Neko FinPlan`
                       );
-                      window.open(`mailto:${recoveryEmail}?subject=${subject}&body=${body}`, "_blank");
+                      window.open(
+                        `mailto:${recoveryEmail}?subject=${subject}&body=${body}`,
+                        "_blank"
+                      );
                     }}
                     className="text-xs font-bold text-[#854D0E] hover:underline flex items-center gap-1 cursor-pointer"
                   >
@@ -1487,19 +1044,18 @@ export const PinLockModal: React.FC<PinLockModalProps> = ({
                   onClick={() => {
                     setMode("verify");
                     setEnteredPin("");
-                    setErrorMsg(null);
-                    setSuccessMsg(null);
+                    clearMessages();
                   }}
                   className="text-xs font-bold text-stone-500 hover:text-[#854D0E] transition cursor-pointer"
                 >
-                  Sudah punya PIN? <span className="underline font-bold text-[#854D0E]">Masuk di sini →</span>
+                  Sudah punya PIN?{" "}
+                  <span className="underline font-bold text-[#854D0E]">Masuk di sini →</span>
                 </button>
               </div>
             )}
           </>
         )}
 
-        {/* Footer Brand */}
         <div className="pt-1">
           <p className="text-[10px] text-stone-400 font-mono tracking-widest uppercase">
             TOKYO NEKO • PRIVASI TERJAGA 🐾

@@ -5,6 +5,7 @@ import dynamic from "next/dynamic";
 import { Navbar } from "@/components/Navbar";
 import { DashboardView } from "@/components/DashboardView";
 import { FinanceStorage, getLocalMonthString } from "@/lib/storage";
+import { isValidAppTab } from "@/lib/navigation";
 import {
   IncomeItem,
   ExpenseItem,
@@ -163,15 +164,7 @@ export default function Home() {
     if (typeof window !== "undefined") {
       const params = new URLSearchParams(window.location.search);
       const tabParam = params.get("tab");
-      if (
-        tabParam === "transactions" ||
-        tabParam === "savings" ||
-        tabParam === "wallets" ||
-        tabParam === "report" ||
-        tabParam === "dashboard" ||
-        tabParam === "planned" ||
-        tabParam === "debts"
-      ) {
+      if (isValidAppTab(tabParam)) {
         setActiveTab(tabParam);
       }
       const actionParam = params.get("action");
